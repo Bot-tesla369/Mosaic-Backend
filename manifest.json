@@ -1,0 +1,9 @@
+{
+  "id": "dashboard",
+  "name": "Dashboard",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Personal dashboard with recent notes, folders and a neural network view of your vault. Spanish interface.",
+  "author": "Daniel, con Claude y ChatGPT",
+  "isDesktopOnly": false
+}
