@@ -1,6 +1,6 @@
 {
-  "id": "dashboard",
-  "name": "Dashboard",
+  "id": "mosaic",
+  "name": "Mosaic",
   "version": "0.1.0",
   "minAppVersion": "1.4.0",
   "description": "Personal dashboard with recent notes, folders and a neural network view of your vault. Spanish interface.",
