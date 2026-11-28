@@ -1,4 +1,4 @@
-# Mosaic
+# Mosaic-Backend
 
 Panel de inicio para tu vault de Obsidian. La interfaz está en español.
 
