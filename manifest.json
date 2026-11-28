@@ -1,9 +1,9 @@
 {
   "id": "mosaicbackend",
   "name": "Mosaic-Backend",
-  "version": "0.1.0",
-  "minAppVersion": "1.4.0",
-  "description": "Personal dashboard with recent notes, folders and a neural network view of your vault. Spanish interface.",
+  "version": "0.2.0",
+  "minAppVersion": "1.5.0",
+  "description": "Open a floating dashboard with recent notes, folders, a link graph and an interactive vault switcher. Spanish interface.",
   "author": "Daniel, con Claude y ChatGPT",
   "isDesktopOnly": false
 }

@@ -1,0 +1,49 @@
+name: Comprobar y publicar Mosaic
+on:
+  push:
+    branches: [main]
+    paths:
+      - main.js
+      - styles.css
+      - manifest.json
+      - versions.json
+      - tests/**
+      - .github/workflows/release.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: mosaic-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Comprobar sintaxis y navegación
+        run: |
+          node --check main.js
+          node --test tests/*.test.cjs
+          node -e 'const m=require("./manifest.json"),v=require("./versions.json");if(!/^\d+\.\d+\.\d+$/.test(m.version)||v[m.version]!==m.minAppVersion)process.exit(1)'
+      - name: Publicar una nueva versión con los tres archivos de Obsidian
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./manifest.json").version')
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "La release $version ya existe; no se modifica."
+            exit 0
+          fi
+          if git show-ref --verify --quiet "refs/tags/$version"; then
+            test "$(git rev-list -n 1 "$version")" = "$GITHUB_SHA"
+          fi
+          gh release create "$version" main.js manifest.json styles.css \
+            --target "$GITHUB_SHA" --title "Mosaic-Backend $version" \
+            --notes-file RELEASE_NOTES.md --latest

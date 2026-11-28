@@ -29,7 +29,8 @@ var DEFAULT_SETTINGS = {
   bgBlur: 8,
   bgDim: 60,
   accent: "#ff1744",
-  openOnStartup: false,
+  openOnStartup: true,
+  closeOnVaultSwitch: true,
   enabledSections: {},
   graphMaxNodes: 150
 };
@@ -57,6 +58,10 @@ var DashboardSettingTab = class extends obsidian.PluginSettingTab {
     containerEl.empty();
     new obsidian.Setting(containerEl).setName("Abrir al iniciar").setDesc("Abre el dashboard al arrancar Obsidian.").addToggle((t) => t.setValue(s.openOnStartup).onChange(async (v) => {
       s.openOnStartup = v;
+      await save();
+    }));
+    new obsidian.Setting(containerEl).setName("Cerrar la ventana anterior al cambiar de bóveda").setDesc("Se cierra solo después de que Obsidian acepte abrir el destino. Desactívalo para conservar ambas ventanas.").addToggle((t) => t.setValue(s.closeOnVaultSwitch).onChange(async (v) => {
+      s.closeOnVaultSwitch = v;
       await save();
     }));
     new obsidian.Setting(containerEl).setName("Notas recientes").setDesc("Cu\xE1ntas notas modificadas mostrar.").addSlider((sl) => sl.setLimits(3, 50, 1).setValue(s.recentCount).setDynamicTooltip().onChange(async (v) => {
@@ -115,9 +120,11 @@ var DashboardSettingTab = class extends obsidian.PluginSettingTab {
 
 /* ---------- Vista ---------- */
 var VIEW_TYPE_DASHBOARD = "dashboard-view";
-var DashboardView = class _DashboardView extends obsidian.ItemView {
-  constructor(leaf, plugin) {
-    super(leaf);
+var DashboardView = class extends obsidian.Component {
+  constructor(app, plugin, contentEl) {
+    super();
+    this.app = app;
+    this.contentEl = contentEl;
     this.plugin = plugin;
     this.cleanups = [];
     this.dirty = false;
@@ -125,34 +132,23 @@ var DashboardView = class _DashboardView extends obsidian.ItemView {
       void this.render();
     }, 1500, true);
   }
-  getViewType() {
-    return VIEW_TYPE_DASHBOARD;
-  }
-  getDisplayText() {
-    return "Dashboard";
-  }
-  getIcon() {
-    return "layout-dashboard";
-  }
-  async onOpen() {
+  onload() {
     const changed = () => this.onVaultChanged();
     this.registerEvent(this.app.vault.on("modify", changed));
     this.registerEvent(this.app.vault.on("create", changed));
     this.registerEvent(this.app.vault.on("delete", changed));
     this.registerEvent(this.app.vault.on("rename", changed));
     this.registerEvent(this.app.metadataCache.on("resolved", changed));
-    this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => {
-      if (leaf === this.leaf && this.dirty) void this.render();
-    }));
-    await this.render();
+    void this.render();
   }
-  async onClose() {
+  onunload() {
+    this.generation = (this.generation || 0) + 1;
     this.renderSoon.cancel();
     this.runCleanups();
   }
   onVaultChanged() {
     this.dirty = true;
-    if (this.app.workspace.getActiveViewOfType(_DashboardView) === this) this.renderSoon();
+    this.renderSoon();
   }
   runCleanups() {
     for (const fn of this.cleanups) {
@@ -164,6 +160,57 @@ var DashboardView = class _DashboardView extends obsidian.ItemView {
     }
     this.cleanups = [];
   }
+  renderVaults(wrap) {
+    const section = wrap.createEl("section", { cls: "mosaic-vaults", attr: { "aria-label": "Selector de bóvedas" } });
+    section.createEl("h2", { text: "🗂️ Tus bóvedas" });
+    const filter = section.createEl("input", { cls: "dash-filter", attr: {
+      type: "search", placeholder: "Buscar una bóveda…", "aria-label": "Buscar una bóveda"
+    } });
+    const grid = section.createDiv({ cls: "mosaic-vault-grid" });
+    let vaults;
+    try {
+      vaults = this.plugin.backend.list();
+    } catch (error) {
+      section.createEl("p", { cls: "dash-empty", text: "No se pudo leer la lista de bóvedas. Puedes usar el selector de Obsidian." });
+      this.plugin.reportError(error);
+      vaults = [];
+    }
+    const draw = () => {
+      grid.empty();
+      const query = filter.value.trim().toLocaleLowerCase();
+      const matches = vaults.filter((v) => v.name.toLocaleLowerCase().includes(query));
+      for (const vault of matches) {
+        const card = grid.createEl("button", { cls: "mosaic-vault-card", attr: {
+          "aria-label": vault.current ? `${vault.name}: bóveda actual` : `Abrir bóveda ${vault.name}`,
+          "aria-current": vault.current ? "true" : "false"
+        } });
+        obsidian.setIcon(card.createSpan({ cls: "mosaic-vault-icon" }), vault.current ? "folder-open" : "vault");
+        card.createSpan({ cls: "mosaic-vault-name", text: vault.name });
+        card.createSpan({ cls: "mosaic-vault-status", text: vault.current ? "Actual · Ir a mis notas" : "Abrir bóveda →" });
+        card.addEventListener("click", async () => {
+          if (this.plugin.switching) return;
+          card.disabled = true;
+          try {
+            if (vault.current) this.plugin.closeModal();
+            else await this.plugin.switchVault(vault.id);
+          } catch (error) {
+            new obsidian.Notice("No se pudo abrir la bóveda. La ventana actual permanece abierta.");
+            this.plugin.reportError(error);
+          } finally {
+            card.disabled = false;
+          }
+        });
+      }
+      if (!matches.length) grid.createEl("p", { cls: "dash-empty", text: query ? "No hay bóvedas con ese nombre." : "No hay otras bóvedas disponibles." });
+    };
+    filter.addEventListener("input", draw);
+    draw();
+    const manage = section.createEl("button", { text: "Gestionar o añadir bóvedas…" });
+    manage.addEventListener("click", () => {
+      this.plugin.closeModal();
+      window.open("obsidian://choose-vault");
+    });
+  }
   backgroundUrl() {
     const src = this.plugin.settings.bgImage;
     if (!src) return null;
@@ -172,6 +219,7 @@ var DashboardView = class _DashboardView extends obsidian.ItemView {
     return f instanceof obsidian.TFile ? this.app.vault.getResourcePath(f) : null;
   }
   async render() {
+    const generation = this.generation = (this.generation || 0) + 1;
     this.runCleanups();
     this.dirty = false;
     const s = this.plugin.settings;
@@ -200,6 +248,8 @@ var DashboardView = class _DashboardView extends obsidian.ItemView {
       obsidian.setIcon(b, icon);
       b.onClickEvent(fn);
     };
+    btn("vault", "Cambiar de bóveda", () => this.plugin.openVaultSwitcher());
+    btn("arrow-left", "Volver a las notas", () => this.plugin.closeModal());
     btn("refresh-cw", "Actualizar", () => {
       void this.render();
     });
@@ -208,17 +258,22 @@ var DashboardView = class _DashboardView extends obsidian.ItemView {
       setting.open();
       setting.openTabById(this.plugin.manifest.id);
     });
+    this.renderVaults(wrap);
     const grid = wrap.createDiv({ cls: "dash-grid" });
     const ctx = {
       app: this.app,
       settings: s,
       openFile: (path, newLeaf) => {
         const f = this.app.vault.getAbstractFileByPath(path);
-        if (f instanceof obsidian.TFile) void this.app.workspace.getLeaf(newLeaf ? "tab" : false).openFile(f);
+        if (f instanceof obsidian.TFile) {
+          this.plugin.closeModal();
+          void this.app.workspace.getLeaf(newLeaf ? "tab" : false).openFile(f);
+        }
       },
       onCleanup: (fn) => this.cleanups.push(fn)
     };
     for (const sec of getSections()) {
+      if (generation !== this.generation || !this.plugin.modal) return;
       if (s.enabledSections[sec.id] === false) continue;
       const card = grid.createDiv({ cls: `dash-card${sec.size === "wide" ? " dash-wide" : ""}` });
       const h = card.createDiv({ cls: "dash-card-head" });
@@ -234,6 +289,17 @@ var DashboardView = class _DashboardView extends obsidian.ItemView {
     }
   }
 };
+
+function makeKeyboardAction(el) {
+  el.setAttr("tabindex", "0");
+  el.setAttr("role", "button");
+  el.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: event.ctrlKey, metaKey: event.metaKey }));
+    }
+  });
+}
 
 /* ---------- Sección: notas recientes ---------- */
 var recentSection = {
@@ -253,6 +319,7 @@ var recentSection = {
       li.createSpan({ cls: "dash-item-name", text: f.basename });
       li.createSpan({ cls: "dash-item-meta", text: window.moment(f.stat.mtime).locale("es").fromNow() });
       if (f.parent && f.parent.path !== "/") li.setAttr("title", f.path);
+      makeKeyboardAction(li);
       li.onClickEvent((e) => ctx.openFile(f.path, e.ctrlKey || e.metaKey || e.button === 1));
     }
   }
@@ -288,6 +355,8 @@ var foldersSection = {
         const body = li.createEl("ul", { cls: "dash-list dash-sub" });
         body.hide();
         let built = false;
+        makeKeyboardAction(head);
+        head.setAttr("aria-expanded", "false");
         head.onClickEvent(() => {
           if (!built) {
             renderFolder(body, sub, depth + 1);
@@ -296,12 +365,14 @@ var foldersSection = {
               const n = body.createEl("li", { cls: "dash-item dash-note" });
               n.style.paddingLeft = `${22 + depth * 14}px`;
               n.createSpan({ cls: "dash-item-name", text: f.basename });
+              makeKeyboardAction(n);
               n.onClickEvent((e) => ctx.openFile(f.path, e.ctrlKey || e.metaKey));
             }
             built = true;
           }
           const open = !body.isShown();
           body.toggle(open);
+          head.setAttr("aria-expanded", String(open));
           caret.setText(open ? "\u25BE" : "\u25B8");
         });
       }
@@ -321,6 +392,7 @@ var foldersSection = {
         const li = results.createEl("li", { cls: "dash-item dash-note" });
         li.createSpan({ cls: "dash-item-name", text: f.basename });
         li.createSpan({ cls: "dash-item-meta", text: ((_a = f.parent) == null ? void 0 : _a.path) === "/" ? "" : (_c = (_b = f.parent) == null ? void 0 : _b.path) != null ? _c : "" });
+        makeKeyboardAction(li);
         li.onClickEvent((e) => ctx.openFile(f.path, e.ctrlKey || e.metaKey));
       }
       if (!hits.length) results.createDiv({ cls: "dash-empty", text: "Sin resultados." });
@@ -551,50 +623,144 @@ function registerBuiltinSections() {
   registerSection(graphSection);
 }
 
-/* ---------- Plugin ---------- */
-var DashboardPlugin = class extends obsidian.Plugin {
-  constructor() {
-    super(...arguments);
-    this.settings = DEFAULT_SETTINGS;
+/* ---------- Acceso local a las bóvedas ---------- */
+// Desktop-only IPC: these channels are internal to Obsidian, not public plugin API.
+// No filesystem registry is edited and no notes from other vaults are read here.
+class VaultBackend {
+  constructor(app, ipc) {
+    this.app = app;
+    this.ipc = ipc;
   }
+  list() {
+    if (!this.ipc) return [{ id: "current", name: this.app.vault.getName(), current: true }];
+    const current = this.ipc.sendSync("vault");
+    const registry = this.ipc.sendSync("vault-list");
+    if (!current || typeof current.path !== "string" || !registry || typeof registry !== "object") {
+      throw new Error("Obsidian no devolvió un registro de bóvedas válido.");
+    }
+    return Object.entries(registry).filter(([, v]) => v && typeof v.path === "string").map(([id, v]) => ({
+      id, path: v.path, current: v.path === current.path,
+      name: v.path.replace(/\\/g, "/").replace(/\/$/, "").split("/").pop() || v.path,
+      lastOpened: Number(v.ts) || 0
+    })).sort((a, b) => Number(b.current) - Number(a.current) || b.lastOpened - a.lastOpened || a.name.localeCompare(b.name));
+  }
+  open(id) {
+    const vault = this.list().find((v) => v.id === id);
+    if (!vault) throw new Error("La bóveda ya no está registrada.");
+    if (vault.current) return false;
+    if (!this.ipc || this.ipc.sendSync("vault-open", vault.path, false) !== true) {
+      throw new Error("Obsidian no aceptó la apertura de la bóveda.");
+    }
+    return true;
+  }
+}
+
+class DashboardModal extends obsidian.Modal {
+  constructor(plugin) {
+    super(plugin.app);
+    this.plugin = plugin;
+    this.modalEl.addClass("mosaic-modal");
+    this.modalEl.setAttr("aria-label", "Mosaic: dashboard y selector de bóvedas");
+    this.setTitle("Mosaic · Tu espacio de trabajo");
+  }
+  onOpen() {
+    this.renderer = new DashboardView(this.app, this.plugin, this.contentEl);
+    this.renderer.load();
+  }
+  onClose() {
+    this.renderer?.unload();
+    this.contentEl.empty();
+    if (this.plugin.modal === this) this.plugin.modal = null;
+  }
+}
+
+var DashboardPlugin = class extends obsidian.Plugin {
   async onload() {
+    this.modal = null;
+    this.switching = false;
+    this.disposed = false;
     await this.loadSettings();
     registerBuiltinSections();
     const mc = this.app.metadataCache;
     if (typeof mc.isUserIgnored === "function") setUserIgnored((p) => mc.isUserIgnored(p));
-    this.registerView(VIEW_TYPE_DASHBOARD, (leaf) => new DashboardView(leaf, this));
-    this.addRibbonIcon("layout-dashboard", "Abrir Dashboard", () => this.activateView());
-    this.addCommand({ id: "open", name: "Abrir panel", callback: () => this.activateView() });
+    let ipc = null;
+    if (obsidian.Platform.isDesktopApp) {
+      try { ipc = window.require("electron").ipcRenderer; }
+      catch (error) { this.reportError(error); }
+    }
+    this.backend = new VaultBackend(this.app, ipc);
+    // Old workspace tabs can be restored once, then replaced by the modal.
+    const plugin = this;
+    this.registerView(VIEW_TYPE_DASHBOARD, (leaf) => new class extends obsidian.ItemView {
+      getViewType() { return VIEW_TYPE_DASHBOARD; }
+      getDisplayText() { return "Mosaic"; }
+      async onOpen() {
+        this.contentEl.createEl("button", { text: "Abrir Mosaic" }).addEventListener("click", () => plugin.activateView());
+      }
+    }(leaf));
+    this.addRibbonIcon("layout-dashboard", "Mosaic: dashboard y bóvedas", () => this.activateView());
+    this.addCommand({ id: "open", name: "Abrir panel flotante", callback: () => this.activateView() });
+    this.addCommand({ id: "switch-vault", name: "Cambiar de bóveda", callback: () => this.openVaultSwitcher() });
     this.addSettingTab(new DashboardSettingTab(this.app, this));
     this.app.workspace.onLayoutReady(() => {
-      if (this.settings.openOnStartup) void this.activateView();
+      if (this.disposed) return;
+      const legacy = this.app.workspace.getLeavesOfType(VIEW_TYPE_DASHBOARD);
+      const shouldOpen = this.settings.openOnStartup || legacy.length > 0;
+      for (const leaf of legacy) leaf.detach();
+      if (shouldOpen) this.activateView();
     });
   }
-  async activateView() {
-    var _a;
-    const ws = this.app.workspace;
-    let leaf = (_a = ws.getLeavesOfType(VIEW_TYPE_DASHBOARD)[0]) != null ? _a : null;
-    if (!leaf) {
-      leaf = ws.getLeaf("tab");
-      await leaf.setViewState({ type: VIEW_TYPE_DASHBOARD, active: true });
+  reportError(error) {
+    console.error("[Mosaic]", error instanceof Error ? error.message : "Error de acceso a bóvedas");
+  }
+  activateView() {
+    if (this.disposed) return;
+    if (this.modal) return;
+    this.modal = new DashboardModal(this);
+    this.modal.open();
+  }
+  openVaultSwitcher() {
+    this.activateView();
+    const input = this.modal?.contentEl.querySelector(".mosaic-vaults input");
+    input?.scrollIntoView({ block: "nearest" });
+    input?.focus();
+  }
+  closeModal() {
+    this.modal?.close();
+  }
+  async switchVault(id) {
+    if (this.switching) return;
+    this.switching = true;
+    try {
+      // Save settings before opening a destination; a failed save must keep this window open.
+      await this.saveData(this.settings);
+      const opened = this.backend.open(id);
+      if (opened && this.settings.closeOnVaultSwitch) window.close();
+    } finally {
+      this.switching = false;
     }
-    await ws.revealLeaf(leaf);
   }
   refreshViews() {
-    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_DASHBOARD)) {
-      const v = leaf.view;
-      if (v instanceof DashboardView) void v.render();
-    }
+    if (this.modal?.renderer) this.modal.renderer.renderSoon();
   }
   async loadSettings() {
-    var _a;
     const data = await this.loadData();
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, data != null ? data : {});
-    this.settings.enabledSections = { ...(_a = data == null ? void 0 : data.enabledSections) != null ? _a : {} };
+    this.settings = { ...DEFAULT_SETTINGS, ...(data || {}), enabledSections: { ...(data?.enabledSections || {}) } };
+    // One-time migration: existing installations get the requested startup hub.
+    if (!data?.floatingHubMigrated) {
+      this.settings.openOnStartup = true;
+      this.settings.floatingHubMigrated = true;
+      await this.saveData(this.settings);
+    }
   }
   async saveSettings() {
     await this.saveData(this.settings);
     this.refreshViews();
+  }
+  onunload() {
+    this.disposed = true;
+    this.closeModal();
+    setUserIgnored(() => false);
   }
 };
 
