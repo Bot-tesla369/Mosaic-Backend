@@ -57,3 +57,57 @@
 
 .dash-graph { display: block; width: 100%; height: 420px; margin-top: 6px; border-radius: 12px; background: radial-gradient(circle at center, rgba(255,255,255,0.03), transparent 70%); cursor: grab; }
 .dash-graph.is-pointer { cursor: pointer; }
+
+/* Floating hub: scoped to Mosaic; Escape and the native close button stay available. */
+.modal.mosaic-modal {
+  width: min(1500px, 94vw);
+  max-width: 94vw;
+  height: 92vh;
+  max-height: 92vh;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 20px;
+}
+.mosaic-modal .modal-title { padding: 16px 48px 12px 24px; margin: 0; font-size: var(--font-ui-medium); }
+.mosaic-modal .modal-content { flex: 1; min-height: 0; margin: 0; }
+.mosaic-modal .dash-root { height: 100%; }
+.mosaic-modal .dash-wrap { padding-top: 20px; }
+.mosaic-modal .dash-sub-title, .mosaic-modal .dash-item-meta { color: #b5b5b5; }
+.mosaic-modal .dash-btn { color: #b5b5b5 !important; }
+.mosaic-vaults { margin-bottom: 24px; }
+.mosaic-vaults h2 { font-size: 1.1em; margin: 0 0 12px; }
+.mosaic-vaults > .dash-filter { max-width: 440px; color: var(--dash-text); }
+.mosaic-vault-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 6px 0 14px; }
+button.mosaic-vault-card {
+  height: auto;
+  min-height: 124px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--dash-border);
+  border-radius: 14px;
+  background: var(--dash-card);
+  color: var(--dash-text);
+  text-align: left;
+  box-shadow: none;
+  white-space: normal;
+}
+button.mosaic-vault-card:hover, button.mosaic-vault-card[aria-current="true"] { border-color: var(--dash-accent); }
+.mosaic-vault-icon { color: var(--dash-accent); }
+.mosaic-vault-name { font-weight: 600; overflow-wrap: anywhere; }
+.mosaic-vault-status { font-size: .85em; color: #b5b5b5; }
+.mosaic-vault-card:focus-visible, .dash-item:focus-visible, .dash-btn:focus-visible, .mosaic-vaults button:focus-visible {
+  outline: 2px solid var(--dash-accent);
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .modal.mosaic-modal { width: 96vw; max-width: 96vw; height: 94vh; max-height: 94vh; }
+  .mosaic-modal .dash-wrap { padding: 16px 16px 30px; }
+  .dash-header { align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .dash-header h1 { font-size: 1.5em; overflow-wrap: anywhere; }
+  .dash-sub-title { white-space: normal; }
+  .mosaic-vault-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .dash-graph { height: 280px; }
+}
