@@ -1,113 +1,798 @@
-/* Dashboard — AMOLED + acento configurable (--dash-accent) */
-.dash-root {
-	--dash-accent: #ff1744;
-	--dash-card: rgba(10, 10, 10, 0.78);
-	--dash-border: rgba(255, 255, 255, 0.08);
-	--dash-text: #eaeaea;
-	--dash-muted: #8a8a8a;
-	position: relative;
-	padding: 0 !important;
-	overflow: hidden !important;
-	color: var(--dash-text);
-	background: #000;
-}
-.dash-bg, .dash-dim { position: absolute; inset: -40px; z-index: 0; pointer-events: none; }
-.dash-bg { background-size: cover; background-position: center; }
-.dash-scroll { position: absolute; inset: 0; z-index: 1; overflow: hidden auto; }
-.dash-wrap { position: relative; z-index: 1; padding: 28px 32px 48px; max-width: 1500px; margin: 0 auto; }
+/* Mosaic-Backend 0.3.0 — Selector interactivo de bóvedas estilo móvil */
 
-.dash-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 22px; }
-.dash-header h1 { margin: 0; font-size: 2em; font-weight: 700; letter-spacing: -0.02em; }
-.dash-header h1::after { content: ""; display: block; width: 48px; height: 3px; margin-top: 6px; border-radius: 3px; background: var(--dash-accent); }
-.dash-sub-title { color: var(--dash-muted); margin-top: 6px; text-transform: capitalize; }
-.dash-actions { display: flex; gap: 6px; }
-.dash-btn { background: var(--dash-card) !important; border: 1px solid var(--dash-border) !important; box-shadow: none !important; color: var(--dash-muted) !important; border-radius: 10px !important; }
-.dash-btn:hover { color: var(--dash-accent) !important; border-color: var(--dash-accent) !important; }
-
-/* Rejilla tipo masonry con columnas CSS */
-.dash-grid { columns: 3 320px; column-gap: 18px; }
-.dash-card {
-	break-inside: avoid;
-	margin-bottom: 18px;
-	background: var(--dash-card);
-	border: 1px solid var(--dash-border);
-	border-radius: 18px;
-	padding: 14px 16px 16px;
-	backdrop-filter: blur(6px);
-	transition: border-color .2s, box-shadow .2s;
-}
-.dash-card:hover { border-color: color-mix(in srgb, var(--dash-accent) 45%, transparent); box-shadow: 0 0 24px -10px var(--dash-accent); }
-.dash-wide { column-span: all; }
-.dash-card-head { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: .95em; margin-bottom: 10px; text-transform: uppercase; letter-spacing: .06em; }
-.dash-card-icon { color: var(--dash-accent); display: inline-flex; }
-.dash-card-icon svg { width: 16px; height: 16px; }
-
-.dash-list { list-style: none; margin: 0; padding: 0; }
-.dash-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px; cursor: pointer; }
-.dash-item:hover { background: rgba(255, 255, 255, 0.05); }
-.dash-item:hover .dash-item-name { color: var(--dash-accent); }
-.dash-item-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dash-item-meta { color: var(--dash-muted); font-size: .82em; white-space: nowrap; }
-.dash-badge { font-size: .78em; padding: 1px 8px; border-radius: 10px; background: color-mix(in srgb, var(--dash-accent) 18%, transparent); color: var(--dash-accent); }
-.dash-caret { color: var(--dash-muted); width: 10px; }
-.dash-note .dash-item-name { color: var(--dash-muted); }
-.dash-empty { color: var(--dash-muted); font-style: italic; padding: 6px 8px; }
-.dash-filter { width: 100%; margin-bottom: 8px; background: #000 !important; border: 1px solid var(--dash-border) !important; border-radius: 10px !important; }
-.dash-filter:focus { border-color: var(--dash-accent) !important; box-shadow: none !important; }
-
-.dash-graph { display: block; width: 100%; height: 420px; margin-top: 6px; border-radius: 12px; background: radial-gradient(circle at center, rgba(255,255,255,0.03), transparent 70%); cursor: grab; }
-.dash-graph.is-pointer { cursor: pointer; }
-
-/* Floating hub: scoped to Mosaic; Escape and the native close button stay available. */
 .modal.mosaic-modal {
-  width: min(1500px, 94vw);
+  width: min(1240px, 94vw);
   max-width: 94vw;
-  height: 92vh;
-  max-height: 92vh;
+  height: min(820px, 90vh);
+  max-height: 90vh;
   padding: 0;
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #060609;
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.72);
 }
-.mosaic-modal .modal-title { padding: 16px 48px 12px 24px; margin: 0; font-size: var(--font-ui-medium); }
-.mosaic-modal .modal-content { flex: 1; min-height: 0; margin: 0; }
-.mosaic-modal .dash-root { height: 100%; }
-.mosaic-modal .dash-wrap { padding-top: 20px; }
-.mosaic-modal .dash-sub-title, .mosaic-modal .dash-item-meta { color: #b5b5b5; }
-.mosaic-modal .dash-btn { color: #b5b5b5 !important; }
-.mosaic-vaults { margin-bottom: 24px; }
-.mosaic-vaults h2 { font-size: 1.1em; margin: 0 0 12px; }
-.mosaic-vaults > .dash-filter { max-width: 440px; color: var(--dash-text); }
-.mosaic-vault-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 6px 0 14px; }
-button.mosaic-vault-card {
-  height: auto;
-  min-height: 124px;
+
+.mosaic-modal .modal-title {
+  display: none;
+}
+
+.mosaic-modal .modal-close-button {
+  top: 16px;
+  right: 16px;
+  z-index: 20;
+  border-radius: 999px;
+  background: rgba(16, 16, 22, 0.65);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.mosaic-modal .modal-content {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.mosaic-root {
+  --mosaic-accent: #ff1744;
+  --mosaic-card-accent: #ff1744;
+  --mosaic-text: #f3f3f6;
+  --mosaic-muted: rgba(243, 243, 246, 0.68);
+  --mosaic-surface: rgba(14, 14, 20, 0.68);
+  --mosaic-border: rgba(255, 255, 255, 0.12);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--mosaic-text);
+  background: #050508;
+  user-select: none;
+}
+
+/* ---------- Fondo ambiental con crossfade y animaciones GPU ---------- */
+.mosaic-backdrop,
+.mosaic-bg-layer,
+.mosaic-bg-dim,
+.mosaic-card-media,
+.mosaic-card-bg,
+.mosaic-card-dim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mosaic-backdrop {
+  inset: -48px;
+  z-index: 0;
+}
+
+.mosaic-bg-layer {
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transform: scale(1.06);
+  transition: opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mosaic-bg-layer.is-visible {
+  opacity: 1;
+  transform: scale(1.02);
+}
+
+.mosaic-bg-dim {
+  z-index: 1;
+  transition: background 0.45s ease;
+}
+
+.mosaic-card-bg {
+  background-size: cover;
+  background-position: center;
+}
+
+/* Presets animados compartidos entre fondo ambiental y tarjetas */
+[data-anim="aurora"] {
+  background:
+    radial-gradient(60% 60% at 20% 25%, color-mix(in srgb, var(--mosaic-card-accent) 44%, transparent), transparent 70%),
+    radial-gradient(55% 55% at 82% 75%, rgba(64, 120, 255, 0.34), transparent 70%),
+    radial-gradient(50% 50% at 55% 15%, rgba(180, 40, 220, 0.24), transparent 72%),
+    #07070c;
+  background-size: 160% 160%;
+  animation: mosaicAurora 14s ease-in-out infinite alternate;
+}
+
+[data-anim="mesh"] {
+  background:
+    radial-gradient(circle at 18% 80%, color-mix(in srgb, var(--mosaic-card-accent) 42%, transparent), transparent 55%),
+    radial-gradient(circle at 80% 20%, rgba(0, 229, 255, 0.28), transparent 55%),
+    radial-gradient(circle at 50% 50%, rgba(255, 110, 64, 0.2), transparent 60%),
+    #09080e;
+  background-size: 150% 150%;
+  animation: mosaicMesh 12s ease-in-out infinite alternate;
+}
+
+[data-anim="pulse"] {
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--mosaic-card-accent) 45%, transparent) 0%, rgba(16, 16, 26, 0.8) 52%, #050508 100%);
+  animation: mosaicPulse 7s ease-in-out infinite;
+}
+
+[data-anim="waves"] {
+  background:
+    linear-gradient(125deg, #07070c 0%, color-mix(in srgb, var(--mosaic-card-accent) 34%, #0d0d16) 45%, #091326 80%, #050508 100%);
+  background-size: 220% 220%;
+  animation: mosaicWaves 11s ease infinite;
+}
+
+[data-anim="grid"] {
+  background-color: #06060a;
+  background-image:
+    radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--mosaic-card-accent) 34%, transparent), transparent 60%),
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 100% 100%, 34px 34px, 34px 34px;
+  animation: mosaicGrid 18s linear infinite;
+}
+
+@keyframes mosaicAurora {
+  0% { background-position: 0% 20%; }
+  100% { background-position: 100% 80%; }
+}
+
+@keyframes mosaicMesh {
+  0% { background-position: 15% 85%; }
+  100% { background-position: 85% 15%; }
+}
+
+@keyframes mosaicPulse {
+  0%, 100% { transform: scale(1.02); opacity: 0.92; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+
+@keyframes mosaicWaves {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes mosaicGrid {
+  0% { background-position: 0 0, 0 0, 0 0; }
+  100% { background-position: 0 0, 34px 34px, 34px 34px; }
+}
+
+/* ---------- Estructura del selector ---------- */
+.mosaic-shell {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  height: 100%;
+  padding: 20px 28px 18px;
+  gap: 14px;
+  box-sizing: border-box;
+}
+
+.mosaic-topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-right: 38px;
+  flex-wrap: wrap;
+}
+
+.mosaic-brand {
+  display: flex;
+  align-items: center;
   gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--dash-border);
-  border-radius: 14px;
-  background: var(--dash-card);
-  color: var(--dash-text);
-  text-align: left;
+}
+
+.mosaic-brand-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mosaic-accent) 18%, rgba(255, 255, 255, 0.05));
+  border: 1px solid color-mix(in srgb, var(--mosaic-accent) 45%, transparent);
+  color: var(--mosaic-accent);
+}
+
+.mosaic-brand-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.mosaic-brand-title {
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+
+.mosaic-brand-sub {
+  font-size: 0.78rem;
+  color: var(--mosaic-muted);
+}
+
+.mosaic-search-wrap {
+  position: relative;
+  flex: 1 1 240px;
+  max-width: 380px;
+  margin-left: auto;
+}
+
+.mosaic-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--mosaic-muted);
+  display: inline-flex;
+  pointer-events: none;
+}
+
+.mosaic-search-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+input.mosaic-search {
+  width: 100%;
+  height: 36px;
+  padding: 0 14px 0 36px;
+  border-radius: 999px;
+  border: 1px solid var(--mosaic-border);
+  background: rgba(16, 16, 22, 0.72);
+  backdrop-filter: blur(14px);
+  color: var(--mosaic-text);
+  font-size: 0.88rem;
+  box-sizing: border-box;
+}
+
+input.mosaic-search:focus {
+  outline: none;
+  border-color: var(--mosaic-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mosaic-accent) 22%, transparent);
+}
+
+.mosaic-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mosaic-seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  background: rgba(16, 16, 22, 0.72);
+  border: 1px solid var(--mosaic-border);
+  backdrop-filter: blur(12px);
+}
+
+.mosaic-seg.is-full {
+  width: 100%;
+}
+
+.mosaic-seg.is-full .mosaic-seg-btn {
+  flex: 1;
+}
+
+button.mosaic-seg-btn {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--mosaic-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
   box-shadow: none;
-  white-space: normal;
+  transition: background 0.2s ease, color 0.2s ease;
 }
-button.mosaic-vault-card:hover, button.mosaic-vault-card[aria-current="true"] { border-color: var(--dash-accent); }
-.mosaic-vault-icon { color: var(--dash-accent); }
-.mosaic-vault-name { font-weight: 600; overflow-wrap: anywhere; }
-.mosaic-vault-status { font-size: .85em; color: #b5b5b5; }
-.mosaic-vault-card:focus-visible, .dash-item:focus-visible, .dash-btn:focus-visible, .mosaic-vaults button:focus-visible {
-  outline: 2px solid var(--dash-accent);
-  outline-offset: 3px;
+
+button.mosaic-seg-btn.is-active {
+  background: var(--mosaic-accent);
+  color: #ffffff;
 }
-@media (max-width: 600px) {
-  .modal.mosaic-modal { width: 96vw; max-width: 96vw; height: 94vh; max-height: 94vh; }
-  .mosaic-modal .dash-wrap { padding: 16px 16px 30px; }
-  .dash-header { align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-  .dash-header h1 { font-size: 1.5em; overflow-wrap: anywhere; }
-  .dash-sub-title { white-space: normal; }
-  .mosaic-vault-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-  .dash-graph { height: 280px; }
+
+button.mosaic-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid var(--mosaic-border);
+  background: rgba(16, 16, 22, 0.72);
+  color: var(--mosaic-text);
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  box-shadow: none;
+}
+
+button.mosaic-icon-btn:hover {
+  border-color: var(--mosaic-accent);
+  color: var(--mosaic-accent);
+}
+
+/* ---------- Escenario carrusel / cuadrícula ---------- */
+.mosaic-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.mosaic-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.mosaic-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.mosaic-stage.is-dragging .mosaic-slide-card {
+  transition: none !important;
+}
+
+.mosaic-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.mosaic-slide-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(620px, 78%);
+  height: min(460px, 86%);
+  border-radius: 26px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0d0d13;
+  box-shadow: 0 28px 65px rgba(0, 0, 0, 0.62);
+  cursor: pointer;
+  transition:
+    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.35s ease;
+  will-change: transform, opacity;
+}
+
+.mosaic-slide-card.is-active {
+  border-color: color-mix(in srgb, var(--mosaic-card-accent) 70%, rgba(255, 255, 255, 0.25));
+  box-shadow:
+    0 32px 80px rgba(0, 0, 0, 0.72),
+    0 0 40px -14px color-mix(in srgb, var(--mosaic-card-accent) 65%, transparent);
+}
+
+.mosaic-card-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  padding: 24px 26px;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.38) 50%, rgba(0, 0, 0, 0.82) 100%);
+}
+
+.mosaic-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mosaic-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: rgba(12, 12, 18, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
+  color: var(--mosaic-text);
+}
+
+.mosaic-pill.is-current {
+  background: color-mix(in srgb, var(--mosaic-card-accent) 26%, rgba(12, 12, 18, 0.78));
+  border-color: color-mix(in srgb, var(--mosaic-card-accent) 70%, transparent);
+}
+
+button.mosaic-edit-chip {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 12, 18, 0.72);
+  backdrop-filter: blur(10px);
+  color: var(--mosaic-text);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+button.mosaic-edit-chip svg {
+  width: 13px;
+  height: 13px;
+}
+
+button.mosaic-edit-chip:hover {
+  border-color: var(--mosaic-card-accent);
+  color: #ffffff;
+}
+
+.mosaic-card-text {
+  margin-top: auto;
+  margin-bottom: 18px;
+}
+
+.mosaic-card-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.5vw, 2.15rem);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+}
+
+.mosaic-card-realname {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: var(--mosaic-muted);
+}
+
+.mosaic-card-desc {
+  margin: 10px 0 0;
+  font-size: 0.94rem;
+  line-height: 1.48;
+  color: rgba(243, 243, 246, 0.84);
+  max-width: 54ch;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mosaic-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+button.mosaic-cta {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--mosaic-card-accent, var(--mosaic-accent));
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--mosaic-card-accent) 85%, transparent);
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+button.mosaic-cta:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+/* Flechas laterales flotantes */
+button.mosaic-nav-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 120;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 12, 18, 0.72);
+  backdrop-filter: blur(14px);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: transform 0.18s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+button.mosaic-nav-arrow.is-prev { left: 16px; }
+button.mosaic-nav-arrow.is-next { right: 16px; }
+
+button.mosaic-nav-arrow:hover:not(:disabled) {
+  border-color: var(--mosaic-accent);
+  transform: translateY(-50%) scale(1.06);
+}
+
+button.mosaic-nav-arrow:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+/* Paginador píldora inferior */
+.mosaic-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 0 2px;
+}
+
+.mosaic-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+button.mosaic-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  box-shadow: none;
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+}
+
+button.mosaic-dot.is-active {
+  width: 26px;
+  background: var(--mosaic-accent);
+}
+
+.mosaic-counter {
+  font-size: 0.78rem;
+  color: var(--mosaic-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Vista cuadrícula alternativa */
+.mosaic-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 16px;
+  padding: 6px 4px 12px;
+}
+
+.mosaic-grid-card {
+  position: relative;
+  min-height: 220px;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.mosaic-grid-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--mosaic-card-accent) 70%, transparent);
+  box-shadow: 0 18px 42px -18px color-mix(in srgb, var(--mosaic-card-accent) 65%, transparent);
+}
+
+.mosaic-grid-card .mosaic-card-title {
+  font-size: 1.25rem;
+}
+
+/* ---------- Drawer lateral de personalización ---------- */
+.mosaic-editor-drawer {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  width: min(360px, calc(100% - 32px));
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 12, 18, 0.94);
+  backdrop-filter: blur(22px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+  transform: translateX(calc(100% + 28px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+  box-sizing: border-box;
+}
+
+.mosaic-editor-drawer.is-open {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mosaic-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mosaic-drawer-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mosaic-drawer-form {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+}
+
+.mosaic-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mosaic-field label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--mosaic-muted);
+}
+
+.mosaic-field input[type="text"],
+.mosaic-field textarea,
+.mosaic-field select {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--mosaic-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--mosaic-text);
+  font-size: 0.86rem;
+  box-sizing: border-box;
+}
+
+.mosaic-field input[type="range"] {
+  width: 100%;
+  accent-color: var(--mosaic-accent);
+}
+
+.mosaic-color-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mosaic-hidden-input {
+  display: none;
+}
+
+.mosaic-drawer-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--mosaic-border);
+}
+
+/* ---------- Pie y botones secundarios ---------- */
+.mosaic-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.mosaic-hints {
+  font-size: 0.78rem;
+  color: var(--mosaic-muted);
+}
+
+button.mosaic-ghost-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--mosaic-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--mosaic-text);
+  font-size: 0.8rem;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+button.mosaic-ghost-btn:hover {
+  border-color: var(--mosaic-accent);
+  color: var(--mosaic-accent);
+}
+
+.mosaic-empty-box {
+  margin: auto;
+  text-align: center;
+  padding: 28px;
+  border-radius: 18px;
+  background: var(--mosaic-surface);
+  border: 1px solid var(--mosaic-border);
+}
+
+.mosaic-slide-card:focus-visible,
+.mosaic-grid-card:focus-visible,
+.mosaic-cta:focus-visible,
+.mosaic-icon-btn:focus-visible,
+.mosaic-seg-btn:focus-visible,
+.mosaic-dot:focus-visible,
+.mosaic-nav-arrow:focus-visible {
+  outline: 2px solid var(--mosaic-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 680px) {
+  .modal.mosaic-modal {
+    width: 96vw;
+    max-width: 96vw;
+    height: 92vh;
+    max-height: 92vh;
+  }
+  .mosaic-shell {
+    padding: 14px 14px 12px;
+  }
+  .mosaic-slide-card {
+    width: 90%;
+    height: 84%;
+  }
+  .mosaic-hints {
+    display: none;
+  }
+  button.mosaic-nav-arrow {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-anim],
+  .mosaic-bg-layer,
+  .mosaic-slide-card,
+  .mosaic-editor-drawer,
+  .mosaic-dot {
+    animation: none !important;
+    transition: none !important;
+  }
 }

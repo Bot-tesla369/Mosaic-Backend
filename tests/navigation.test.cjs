@@ -134,3 +134,51 @@ test('modal is reused and closing stops renders, graph resources and event subsc
   f.plugin.activateView();
   assert.equal(f.plugin.modal, null);
 });
+
+test('removes dashboard sections and preserves interactive backend internals', () => {
+  const f = fixture();
+  const src = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+  assert.equal(src.includes('recentSection'), false);
+  assert.equal(src.includes('foldersSection'), false);
+  assert.equal(src.includes('graphSection'), false);
+  const internals = f.DashboardPlugin._internals;
+  assert.deepEqual([...internals.TRANSITION_MODES], ['slide', 'fade', 'stack']);
+  assert.deepEqual([...internals.VIEW_MODES], ['carousel', 'grid']);
+});
+
+test('sanitizes vault profiles, rejects unsafe images and filters by title/description', () => {
+  const f = fixture();
+  const { sanitizeSettings, sanitizeImageRef, filterVaults, nextIndex } = f.DashboardPlugin._internals;
+
+  assert.equal(sanitizeImageRef('data:image/svg+xml;base64,PHN2Zz4='), '');
+  assert.equal(sanitizeImageRef('javascript:alert(1)'), '');
+  assert.equal(sanitizeImageRef('data:image/png;base64,iVBORw0KGgo='), 'data:image/png;base64,iVBORw0KGgo=');
+  assert.equal(sanitizeImageRef('https://example.com/bg.webp'), 'https://example.com/bg.webp');
+
+  const clean = sanitizeSettings({
+    transitionMode: 'fade',
+    viewMode: 'grid',
+    bgBlur: 999,
+    vaultProfiles: {
+      b: { title: '<b>Trabajo</b>', description: 'Notas\nde arquitectura', tag: 'Pro', bgType: 'animated', bgAnim: 'mesh', accent: '#00e5ff' },
+    },
+  });
+  assert.equal(clean.transitionMode, 'fade');
+  assert.equal(clean.viewMode, 'grid');
+  assert.equal(clean.bgBlur, 40);
+  assert.equal(clean.vaultProfiles.b.title, 'bTrabajo/b');
+  assert.equal(clean.vaultProfiles.b.description, 'Notas de arquitectura');
+  assert.equal(clean.vaultProfiles.b.bgAnim, 'mesh');
+  assert.equal(clean.vaultProfiles.b.accent, '#00e5ff');
+
+  const vaults = [
+    { id: 'a', name: 'Actual', current: true },
+    { id: 'b', name: 'Personal', current: false },
+    { id: 'c', name: 'Archivo', current: false },
+  ];
+  const hits = filterVaults(vaults, clean.vaultProfiles, 'arquitectura');
+  assert.deepEqual(hits.map((v) => v.id), ['b']);
+  assert.equal(nextIndex(0, -1, 3), 0);
+  assert.equal(nextIndex(0, 1, 3), 1);
+  assert.equal(nextIndex(2, 1, 3), 2);
+});

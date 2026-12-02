@@ -1,9 +1,9 @@
 {
   "id": "mosaicbackend",
   "name": "Mosaic-Backend",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "minAppVersion": "1.5.0",
-  "description": "Open a floating dashboard with recent notes, folders, a link graph and an interactive vault switcher. Spanish interface.",
+  "description": "Interactive vault switcher with custom titles, short descriptions, animated or image backgrounds, and phone-like slide/fade transitions. Spanish interface.",
   "author": "Daniel, con Claude y ChatGPT",
   "isDesktopOnly": false
 }

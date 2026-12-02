@@ -1,15 +1,16 @@
 # Mosaic · llm-wiki
 
-Plugin de Obsidian (`mosaicbackend`, «Mosaic-Backend»): panel flotante con dashboard y selector de bóvedas. Versión 0.2.0, Obsidian ≥ 1.5.0, UI en español, licencia MIT.
+Plugin de Obsidian (`mosaicbackend`, «Mosaic-Backend»): selector interactivo de bóvedas estilo móvil (sin dashboard). Versión 0.3.0, Obsidian ≥ 1.5.0, UI en español, licencia MIT.
 
 - [Estructura](estructura.md): archivos y piezas del código.
 - [Registro](registro.md): historial y pendientes.
 
 ## Reglas
+- Sin dashboard interno (notas recientes, carpetas ni grafo); solo backend y selector visual de bóvedas.
 - Al cambiar de bóveda: guardar → abrir destino → cerrar la ventana (opcional) solo si `vault-open` devuelve `true`.
-- No editar `obsidian.json` ni leer notas de otras bóvedas.
+- No editar `obsidian.json` ni leer notas de otras bóvedas ni persistir rutas del disco en `vaultProfiles` (indexar por ID).
 - Móvil: sin APIs de Electron.
-- Todo recurso del render se libera con `ctx.onCleanup`.
+- Todo recurso y listener global (`keydown`, `pointermove`, `wheel`) se libera con `this.cleanups`.
 
 ## Probar
 ```bash
