@@ -10,7 +10,13 @@ Selector visual e interactivo de bóvedas para Obsidian, sin dashboard ni panele
 |---|---|
 | [![Carrusel de Mosaic-Backend](docs/screenshots/mosaic-carousel.png)](docs/screenshots/mosaic-carousel.png)<br>Tarjetas con título propio, descripción breve, etiqueta y fondo animado o imagen con crossfade ambiental. | [![Editor de tarjeta de Mosaic-Backend](docs/screenshots/mosaic-editor.png)](docs/screenshots/mosaic-editor.png)<br>Edición en vivo de título, descripción, etiqueta, tipo de fondo (animación, imagen o color), acento, desenfoque y oscurecimiento. |
 
-## Qué incluye en 0.3.0
+## Abrir Mosaic cuando lo necesites
+
+Desde la versión 0.3.1, Obsidian abre la bóveda con su espacio de trabajo habitual. Para mostrar Mosaic, pulsa su icono en la cinta lateral o abre la paleta de comandos (`Ctrl+P` o `Cmd+P`) y busca **Mosaic-Backend: Abrir selector de bóvedas** o **Mosaic-Backend: Cambiar de bóveda**.
+
+Si prefieres ver el selector al entrar, activa **Abrir al iniciar** en los ajustes de Mosaic-Backend de esa bóveda. El ajuste queda desactivado al actualizar desde versiones anteriores.
+
+## Qué incluye
 
 - **Solo selector/backend de bóvedas:** se ha retirado el antiguo dashboard (notas recientes, carpetas y grafo) para priorizar una experiencia rápida enfocada en cambiar entre bóvedas.
 - **Tarjetas personalizables por bóveda:** cada bóveda puede tener **título personalizado**, **descripción breve**, **etiqueta corta**, **color de acento**, **desenfoque**, **oscurecimiento** y **fondo propio** (5 animaciones fluidas, imagen local/URL o color sólido).
@@ -19,7 +25,6 @@ Selector visual e interactivo de bóvedas para Obsidian, sin dashboard ni panele
   - Arrastra con el ratón o el dedo (`pointer` / táctil) o navega con la rueda / trackpad.
   - Atajos de teclado: `←` / `→` cambian de tarjeta, `Enter` abre la bóveda enfocada, `E` abre el editor de la tarjeta actual, `/` enfoca el buscador y `Esc` cierra el panel.
   - Toggle rápido entre **Carrusel** y **Cuadrícula** en la barra superior.
-- **Abrir y navegar:** pulsa el icono de Mosaic en la cinta lateral o ejecuta «Mosaic-Backend: Abrir selector de bóvedas» / «Cambiar de bóveda» desde la paleta de comandos. Se abre al iniciar por defecto (configurable en ajustes).
 
 ## Cambio de bóvedas y compatibilidad
 
@@ -31,7 +36,7 @@ Desactiva «Cerrar la ventana anterior al cambiar de bóveda» para conservar am
 
 **Importante:** estos canales no forman parte de la API pública de plugins y podrían cambiar. Se comprobó su firma en Obsidian 1.15.1; la versión mínima de esta edición es 1.5.0 para `Modal.setTitle`. En móvil no se utilizan APIs de Electron: se muestra la bóveda actual y el acceso al gestor nativo.
 
-Para que Mosaic aparezca al entrar en otra bóveda debe estar instalado y habilitado allí, con «Abrir al iniciar» activo.
+Instala y habilita Mosaic en cada bóveda donde quieras usar el selector.
 
 ## Instalación manual
 
@@ -46,7 +51,7 @@ El selector no utiliza red, telemetría ni credenciales. El plugin solo realiza 
 JavaScript CommonJS sin compilación ni dependencias de desarrollo obligatorias. `main.js` es el archivo distribuido.
 
 - `node --check main.js`: comprobación de sintaxis.
-- `node --test tests/*.test.cjs`: pruebas del selector, saneado de perfiles de bóveda, filtros, errores de apertura, guardado, migración y limpieza del modal con una API simulada.
+- `node --test tests/*.test.cjs`: pruebas del selector, inicio manual, preferencias, perfiles de bóveda, filtros, errores de apertura, guardado y limpieza del modal con una API simulada.
 
 ## Autoría y licencia
 

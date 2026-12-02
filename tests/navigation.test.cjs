@@ -25,7 +25,7 @@ function fixture(registry = { a: { path: '/notes/Actual', ts: 1 }, b: { path: '/
   };
   const context = {
     require: () => api, module: { exports: {} }, console,
-    window: { close: () => calls.push(['close']), open: () => {} }
+    window: { close: () => calls.push(['close']), open: () => {}, require: () => ({ ipcRenderer: ipc }) }
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8') + '\nmodule.exports = { DashboardPlugin, DashboardView, DashboardModal, VaultBackend };', context);
   const app = { vault: { getName: () => 'Actual' } };
@@ -105,15 +105,50 @@ test('invalid registry fails explicitly', () => {
   const f = fixture(null);
   assert.throws(() => f.plugin.backend.list());
 });
-test('migration enables startup once and subsequently respects a disabled preference', async () => {
+test('fresh and upgraded installs open manually until the user opts in', async () => {
   const f = fixture();
-  f.plugin.loadData = async () => ({ openOnStartup: false, recentCount: 25 });
+  f.plugin.loadData = async () => null;
   await f.plugin.loadSettings();
-  assert.equal(f.plugin.settings.openOnStartup, true);
+  assert.equal(f.plugin.settings.showSelectorOnStartup, false);
+
+  f.plugin.loadData = async () => ({ openOnStartup: true, floatingHubMigrated: true, recentCount: 25 });
+  await f.plugin.loadSettings();
+  assert.equal(f.plugin.settings.showSelectorOnStartup, false);
   assert.equal(f.plugin.settings.recentCount, 25);
-  f.plugin.loadData = async () => ({ openOnStartup: false, floatingHubMigrated: true });
+  assert.deepEqual(f.calls, []);
+
+  f.plugin.loadData = async () => ({ showSelectorOnStartup: true });
   await f.plugin.loadSettings();
-  assert.equal(f.plugin.settings.openOnStartup, false);
+  assert.equal(f.plugin.settings.showSelectorOnStartup, true);
+});
+
+test('startup cleans legacy tabs and leaves the selector closed until requested', async () => {
+  for (const showSelectorOnStartup of [false, true]) {
+    const f = fixture();
+    let layoutReady;
+    const commands = new Map();
+    f.app.workspace = {
+      onLayoutReady(callback) { layoutReady = callback; },
+      getLeavesOfType(type) {
+        assert.equal(type, 'dashboard-view');
+        return [{ detach: () => f.calls.push(['detach']) }];
+      },
+    };
+    f.plugin.loadData = async () => ({ showSelectorOnStartup });
+    f.plugin.registerView = () => {};
+    f.plugin.addSettingTab = () => {};
+    f.plugin.addRibbonIcon = (_icon, _label, callback) => commands.set('ribbon', callback);
+    f.plugin.addCommand = ({ id, callback }) => commands.set(id, callback);
+    f.plugin.activateView = () => f.calls.push(['open']);
+
+    await f.plugin.onload();
+    layoutReady();
+    assert.deepEqual(f.calls, showSelectorOnStartup ? [['detach'], ['open']] : [['detach']]);
+
+    f.calls.length = 0;
+    for (const command of ['ribbon', 'open', 'switch-vault']) commands.get(command)();
+    assert.deepEqual(f.calls, [['open'], ['open'], ['open']]);
+  }
 });
 test('modal is reused and closing stops renders, graph resources and event subscriptions', () => {
   const f = fixture();

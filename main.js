@@ -84,7 +84,7 @@ function defaultProfileFromSettings(s, index = 0) {
 
 /* ---------- Ajustes ---------- */
 var DEFAULT_SETTINGS = {
-  openOnStartup: true,
+  showSelectorOnStartup: false,
   closeOnVaultSwitch: true,
   transitionMode: "slide",
   viewMode: "carousel",
@@ -98,7 +98,6 @@ var DEFAULT_SETTINGS = {
   bgDim: 48,
   accent: "#ff1744",
   vaultProfiles: {},
-  floatingHubMigrated: false,
 };
 
 function sanitizeSettings(data) {
@@ -111,7 +110,7 @@ function sanitizeSettings(data) {
     }
   }
   return {
-    openOnStartup: typeof src.openOnStartup === "boolean" ? src.openOnStartup : DEFAULT_SETTINGS.openOnStartup,
+    showSelectorOnStartup: src.showSelectorOnStartup === true,
     closeOnVaultSwitch: typeof src.closeOnVaultSwitch === "boolean" ? src.closeOnVaultSwitch : DEFAULT_SETTINGS.closeOnVaultSwitch,
     transitionMode: TRANSITION_MODES.includes(src.transitionMode) ? src.transitionMode : DEFAULT_SETTINGS.transitionMode,
     viewMode: VIEW_MODES.includes(src.viewMode) ? src.viewMode : DEFAULT_SETTINGS.viewMode,
@@ -125,7 +124,6 @@ function sanitizeSettings(data) {
     bgDim: clamp(src.bgDim, DEFAULT_SETTINGS.bgDim, 0, 95),
     accent: normHex(src.accent, DEFAULT_SETTINGS.accent),
     vaultProfiles: profiles,
-    floatingHubMigrated: !!src.floatingHubMigrated,
   };
 }
 
@@ -144,8 +142,8 @@ var DashboardSettingTab = class extends obsidian.PluginSettingTab {
     new obsidian.Setting(containerEl).setName("Mosaic-Backend · Selector de bóvedas").setHeading();
     new obsidian.Setting(containerEl)
       .setName("Abrir al iniciar")
-      .setDesc("Abre el selector interactivo de bóvedas al arrancar Obsidian.")
-      .addToggle((t) => t.setValue(s.openOnStartup).onChange(async (v) => { s.openOnStartup = v; await save(); }));
+      .setDesc("Muestra el selector automáticamente al abrir esta bóveda. Desactivado por defecto.")
+      .addToggle((t) => t.setValue(s.showSelectorOnStartup).onChange(async (v) => { s.showSelectorOnStartup = v; await save(); }));
 
     new obsidian.Setting(containerEl)
       .setName("Cerrar la ventana anterior al cambiar de bóveda")
@@ -1004,10 +1002,8 @@ var DashboardPlugin = class extends obsidian.Plugin {
 
     this.app.workspace.onLayoutReady(() => {
       if (this.disposed) return;
-      const legacy = this.app.workspace.getLeavesOfType(VIEW_TYPE_DASHBOARD);
-      const shouldOpen = this.settings.openOnStartup || legacy.length > 0;
-      for (const leaf of legacy) leaf.detach();
-      if (shouldOpen) this.activateView();
+      for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_DASHBOARD)) leaf.detach();
+      if (this.settings.showSelectorOnStartup) this.activateView();
     });
   }
   reportError(error) {
@@ -1044,12 +1040,8 @@ var DashboardPlugin = class extends obsidian.Plugin {
   }
   async loadSettings() {
     const data = await this.loadData();
-    this.settings = { ...(data || {}), ...sanitizeSettings({ ...DEFAULT_SETTINGS, ...(data || {}) }) };
-    if (!data?.floatingHubMigrated) {
-      this.settings.openOnStartup = true;
-      this.settings.floatingHubMigrated = true;
-      await this.saveData(this.settings);
-    }
+    // Las versiones anteriores guardaban openOnStartup=true incluso sin elección del usuario.
+    this.settings = { ...(data || {}), ...sanitizeSettings(data) };
   }
   async saveSettings() {
     await this.saveData(this.settings);

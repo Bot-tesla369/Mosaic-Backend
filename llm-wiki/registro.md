@@ -3,6 +3,7 @@
 ## Historial (lo más reciente arriba)
 | Fecha | Cambio |
 |---|---|
+| 2026-12-02 | 0.3.1: el selector abre manualmente por defecto, también al actualizar. Se prueba la carga con preferencias anteriores y la apertura opcional por bóveda. |
 | 2026-12-01 | Release 0.3.0: elimina el dashboard; selector interactivo de bóvedas estilo móvil con títulos, descripciones, etiquetas, fondos animados/imagen/color, transiciones `slide`/`fade`/`stack`, gestos táctiles/ratón, drawer inline, capturas y README actualizado |
 | 2026-11-29 | Se crea `llm-wiki/` |
 | 2026-11-28 | Release 0.2.0: panel flotante y selector de bóvedas |
