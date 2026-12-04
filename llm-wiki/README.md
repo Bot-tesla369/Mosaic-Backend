@@ -10,6 +10,7 @@ Plugin de Obsidian (`mosaicbackend`, «Mosaic-Backend»). Selector interactivo d
 - El selector se abre desde la cinta lateral o la paleta de comandos. La apertura automática exige activar **Abrir al iniciar** en los ajustes de la bóveda.
 - En 0.3.2 el modal ocupa casi toda la ventana y recibe el foco inicial para navegar con las flechas. Pulsa `/` para buscar. Los ajustes de desenfoque y oscurecimiento afectan al fondo ambiental.
 - Desde 0.3.3 puedes separar las etiquetas cortas con comas o punto y coma. Cada etiqueta se muestra por separado y participa en la búsqueda. La vista previa se actualiza mientras escribes y los cambios se aplican al pulsar **Guardar tarjeta**.
+- Desde 0.4.0, las tarjetas y preferencias de escritorio se comparten entre bóvedas de la misma instalación. `showSelectorOnStartup` conserva su valor por bóveda. En móvil los ajustes se guardan en `data.json`.
 - Al cambiar de bóveda: guardar → abrir destino → cerrar la ventana (opcional) solo si `vault-open` devuelve `true`.
 - No editar `obsidian.json` ni leer notas de otras bóvedas ni persistir rutas del disco en `vaultProfiles` (indexar por ID).
 - Móvil: sin APIs de Electron.

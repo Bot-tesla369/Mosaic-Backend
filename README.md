@@ -41,13 +41,21 @@ Desactiva «Cerrar la ventana anterior al cambiar de bóveda» para conservar am
 
 Instala y habilita Mosaic en cada bóveda donde quieras usar el selector.
 
+## Portadas y ajustes compartidos
+
+Desde Mosaic 0.4.0, las bóvedas abiertas con la misma instalación de Obsidian en el equipo comparten las tarjetas, portadas y preferencias del selector. Puedes personalizar una tarjeta desde cualquier bóveda. Al pulsar **Guardar tarjeta**, el cambio queda disponible también en las ventanas ya abiertas. **Abrir al iniciar** se sigue configurando por bóveda.
+
+Las imágenes que eliges del equipo o de los adjuntos de la bóveda actual se copian al guardar para que se vean desde las demás bóvedas. Se admiten PNG, JPEG, WebP y GIF de hasta 3 MiB. Las imágenes HTTPS usan su URL original. Las portadas y los ajustes se comparten localmente en el equipo. En móvil, la configuración se guarda en la bóveda.
+
+Actualiza Mosaic en cada bóveda que uses. Al abrir por primera vez cada bóveda actualizada, Mosaic incorpora sus perfiles anteriores que aún falten en el almacén compartido. Si ya hay un perfil compartido, se conserva. Los ajustes anteriores siguen en el `data.json` de cada bóveda.
+
 ## Instalación manual
 
 Copia `main.js`, `manifest.json` y `styles.css` desde la release en `<tu bóveda>/<carpeta de configuración>/plugins/mosaicbackend/` y activa Mosaic-Backend en los plugins de la comunidad. La carpeta de configuración suele ser `.obsidian`.
 
 ## Privacidad y red
 
-El selector no utiliza red, telemetría ni credenciales. El plugin solo realiza una carga de red si configuras una URL `https://` como imagen de fondo en una tarjeta. Las rutas del registro de bóvedas se usan localmente y no se guardan en los ajustes del plugin.
+El almacén compartido es local. Mosaic solo realiza una carga de red si configuras una URL `https://` como imagen de fondo. Las rutas del registro de bóvedas se usan localmente y no se guardan en los perfiles.
 
 ## Desarrollo y validación 🛠️
 

@@ -46,7 +46,7 @@ function sanitizeImageRef(v) {
   if (/["'<>\\]/.test(s)) return "";
   if (/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(s)) return s;
   if (/^https:\/\/[^\s]+$/i.test(s)) return s.slice(0, 500);
-  if (/^(javascript|vbscript|data|file):/i.test(s)) return "";
+  if (/^[a-z][a-z0-9+.-]*:/i.test(s) || /(^|\/)\.\.(\/|$)/.test(s)) return "";
   return s.replace(/^\/+/, "").slice(0, 300);
 }
 
@@ -116,7 +116,7 @@ var DEFAULT_SETTINGS = {
 
 function sanitizeSettings(data) {
   const src = data && typeof data === "object" ? data : {};
-  const profiles = {};
+  const profiles = Object.create(null);
   if (src.vaultProfiles && typeof src.vaultProfiles === "object") {
     for (const [id, p] of Object.entries(src.vaultProfiles)) {
       const key = String(id).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
@@ -142,6 +142,77 @@ function sanitizeSettings(data) {
 }
 
 /* ---------- Ajustes de Obsidian ---------- */
+const SHARED_PREFERENCES = Object.keys(DEFAULT_SETTINGS).filter(
+  key => key !== "vaultProfiles" && key !== "showSelectorOnStartup"
+);
+const SHARED_PROFILE_KEY = /^vault-[a-zA-Z0-9_-]{1,64}$/;
+const IMAGE_MIME_TYPES = {
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif",
+};
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+
+function sharedDirectory(path, os, { platform, env }) {
+  const home = os.homedir();
+  const base = platform === "darwin" ? path.join(home, "Library", "Application Support")
+    : platform === "win32" ? env.LOCALAPPDATA || path.join(home, "AppData", "Local")
+    : env.XDG_CONFIG_HOME || path.join(home, ".config");
+  return path.join(base, "mosaic-backend");
+}
+
+class SharedSettingsStore {
+  constructor(fs, path, directory) {
+    this.fs = fs;
+    this.path = path;
+    this.directory = directory;
+    this.records = new Map();
+    fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  }
+
+  accepts(key) {
+    return SHARED_PREFERENCES.includes(key) || SHARED_PROFILE_KEY.test(key);
+  }
+
+  write(key, value, importOnly = false) {
+    const { fs, path, directory } = this;
+    if (!this.accepts(key)) throw new Error("Clave de ajustes de Mosaic no válida.");
+    const target = path.join(directory, `${key}.json`);
+    const staging = fs.mkdtempSync(path.join(directory, ".mosaic-"));
+    const temp = path.join(staging, "data.json");
+    try {
+      fs.writeFileSync(temp, JSON.stringify(value), { mode: 0o600 });
+      // En migraciones simultáneas, gana el primer archivo que logra crearse.
+      if (importOnly) fs.linkSync(temp, target);
+      else fs.renameSync(temp, target);
+    } catch (error) {
+      if (!(importOnly && error.code === "EEXIST")) throw error;
+    } finally {
+      fs.rmSync(staging, { recursive: true, force: true });
+    }
+  }
+
+  refresh() {
+    const entries = new Map();
+    for (const filename of this.fs.readdirSync(this.directory)) {
+      if (!filename.endsWith(".json")) continue;
+      const key = filename.slice(0, -5);
+      if (!this.accepts(key)) continue;
+      const text = this.fs.readFileSync(this.path.join(this.directory, filename), "utf8");
+      const cached = this.records.get(key);
+      entries.set(key, cached?.text === text ? cached : { text, value: JSON.parse(text) });
+    }
+    const changed = entries.size !== this.records.size
+      || [...entries].some(([key, entry]) => this.records.get(key) !== entry);
+    this.records = entries;
+    return changed;
+  }
+
+  watch(callback) {
+    return this.fs.watch(this.directory, (_event, filename) => {
+      if (!filename || (filename.endsWith(".json") && this.accepts(filename.slice(0, -5)))) callback();
+    });
+  }
+}
+
 var DashboardSettingTab = class extends obsidian.PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
@@ -150,19 +221,26 @@ var DashboardSettingTab = class extends obsidian.PluginSettingTab {
   display() {
     const { containerEl } = this;
     const s = this.plugin.settings;
-    const save = async () => this.plugin.saveSettings();
+    const save = async key => {
+      try {
+        await this.plugin.saveSettings(key);
+      } catch (error) {
+        new obsidian.Notice("Mosaic no pudo guardar el ajuste. Comprueba el archivo o vuelve a intentarlo.");
+        this.plugin.reportError(error);
+      }
+    };
     containerEl.empty();
 
     new obsidian.Setting(containerEl).setName("Mosaic-Backend · Selector de bóvedas").setHeading();
     new obsidian.Setting(containerEl)
       .setName("Abrir al iniciar")
       .setDesc("Muestra el selector automáticamente al abrir esta bóveda. Desactivado por defecto.")
-      .addToggle((t) => t.setValue(s.showSelectorOnStartup).onChange(async (v) => { s.showSelectorOnStartup = v; await save(); }));
+      .addToggle((t) => t.setValue(s.showSelectorOnStartup).onChange(async (v) => { s.showSelectorOnStartup = v; await save("showSelectorOnStartup"); }));
 
     new obsidian.Setting(containerEl)
       .setName("Cerrar la ventana anterior al cambiar de bóveda")
       .setDesc("Se cierra solo después de que Obsidian acepte abrir el destino. Desactívalo para conservar ambas ventanas.")
-      .addToggle((t) => t.setValue(s.closeOnVaultSwitch).onChange(async (v) => { s.closeOnVaultSwitch = v; await save(); }));
+      .addToggle((t) => t.setValue(s.closeOnVaultSwitch).onChange(async (v) => { s.closeOnVaultSwitch = v; await save("closeOnVaultSwitch"); }));
 
     new obsidian.Setting(containerEl).setName("Navegación y transiciones").setHeading();
     new obsidian.Setting(containerEl)
@@ -171,7 +249,7 @@ var DashboardSettingTab = class extends obsidian.PluginSettingTab {
       .addDropdown((d) =>
         d.addOptions({ slide: "Deslizamiento (carrusel)", fade: "Desvanecimiento suave", stack: "Tarjetas apiladas" })
           .setValue(s.transitionMode)
-          .onChange(async (v) => { s.transitionMode = v; await save(); })
+          .onChange(async (v) => { s.transitionMode = v; await save("transitionMode"); })
       );
 
     new obsidian.Setting(containerEl)
@@ -179,22 +257,22 @@ var DashboardSettingTab = class extends obsidian.PluginSettingTab {
       .addDropdown((d) =>
         d.addOptions({ carousel: "Carrusel interactivo", grid: "Cuadrícula rápida" })
           .setValue(s.viewMode)
-          .onChange(async (v) => { s.viewMode = v; await save(); })
+          .onChange(async (v) => { s.viewMode = v; await save("viewMode"); })
       );
 
     new obsidian.Setting(containerEl)
       .setName("Mostrar descripciones en las tarjetas")
-      .addToggle((t) => t.setValue(s.showDescriptions).onChange(async (v) => { s.showDescriptions = v; await save(); }));
+      .addToggle((t) => t.setValue(s.showDescriptions).onChange(async (v) => { s.showDescriptions = v; await save("showDescriptions"); }));
 
     new obsidian.Setting(containerEl)
       .setName("Gestos de arrastre y rueda")
       .setDesc("Permite deslizar las tarjetas como en el teléfono o navegar con el trackpad.")
-      .addToggle((t) => t.setValue(s.enableSwipe).onChange(async (v) => { s.enableSwipe = v; await save(); }));
+      .addToggle((t) => t.setValue(s.enableSwipe).onChange(async (v) => { s.enableSwipe = v; await save("enableSwipe"); }));
 
     new obsidian.Setting(containerEl).setName("Apariencia por defecto").setHeading();
     new obsidian.Setting(containerEl)
       .setName("Color de acento global")
-      .addColorPicker((c) => c.setValue(s.accent).onChange(async (v) => { s.accent = normHex(v, s.accent); await save(); }));
+      .addColorPicker((c) => c.setValue(s.accent).onChange(async (v) => { s.accent = normHex(v, s.accent); await save("accent"); }));
 
     new obsidian.Setting(containerEl)
       .setName("Fondo predeterminado de tarjetas")
@@ -202,29 +280,37 @@ var DashboardSettingTab = class extends obsidian.PluginSettingTab {
       .addDropdown((d) =>
         d.addOptions({ animated: "Animación fluida", image: "Imagen", color: "Color sólido" })
           .setValue(s.bgMode)
-          .onChange(async (v) => { s.bgMode = v; await save(); this.display(); })
+          .onChange(async (v) => { s.bgMode = v; await save("bgMode"); this.display(); })
       );
 
     if (s.bgMode === "animated") {
       const opts = Object.fromEntries(ANIM_PRESETS.map((p) => [p.id, p.label]));
       new obsidian.Setting(containerEl)
         .setName("Estilo de animación")
-        .addDropdown((d) => d.addOptions(opts).setValue(s.bgAnim).onChange(async (v) => { s.bgAnim = v; await save(); }));
+        .addDropdown((d) => d.addOptions(opts).setValue(s.bgAnim).onChange(async (v) => { s.bgAnim = v; await save("bgAnim"); }));
     } else if (s.bgMode === "color") {
       new obsidian.Setting(containerEl)
         .setName("Color de fondo")
-        .addColorPicker((c) => c.setValue(s.bgColor).onChange(async (v) => { s.bgColor = normHex(v, s.bgColor); await save(); }));
+        .addColorPicker((c) => c.setValue(s.bgColor).onChange(async (v) => { s.bgColor = normHex(v, s.bgColor); await save("bgColor"); }));
     } else {
       new obsidian.Setting(containerEl)
         .setName("Imagen de fondo predeterminada")
         .setDesc("Ruta dentro de la bóveda actual (p. ej. Adjuntos/fondo.jpg) o URL https://…")
-        .addText((t) => t.setValue(s.bgImage).onChange(async (v) => { s.bgImage = sanitizeImageRef(v); await save(); }));
+        .addText((t) => {
+          const embedded = s.bgImage.startsWith("data:");
+          t.setPlaceholder(embedded ? "Imagen local guardada" : "Adjuntos/fondo.jpg o https://…");
+          t.setValue(embedded ? "" : s.bgImage);
+          t.inputEl.addEventListener("change", async () => {
+            s.bgImage = sanitizeImageRef(t.getValue());
+            await save("bgImage");
+          });
+        });
       new obsidian.Setting(containerEl)
         .setName("Desenfoque ambiental (px)")
-        .addSlider((sl) => sl.setLimits(0, 40, 1).setValue(s.bgBlur).setDynamicTooltip().onChange(async (v) => { s.bgBlur = v; await save(); }));
+        .addSlider((sl) => sl.setLimits(0, 40, 1).setValue(s.bgBlur).setDynamicTooltip().onChange(async (v) => { s.bgBlur = v; await save("bgBlur"); }));
       new obsidian.Setting(containerEl)
         .setName("Oscurecimiento ambiental (%)")
-        .addSlider((sl) => sl.setLimits(0, 95, 5).setValue(s.bgDim).setDynamicTooltip().onChange(async (v) => { s.bgDim = v; await save(); }));
+        .addSlider((sl) => sl.setLimits(0, 95, 5).setValue(s.bgDim).setDynamicTooltip().onChange(async (v) => { s.bgDim = v; await save("bgDim"); }));
     }
 
     new obsidian.Setting(containerEl)
@@ -295,7 +381,7 @@ var DashboardView = class extends obsidian.Component {
 
   resolveImageUrl(src) {
     if (!src) return null;
-    if (/^(https?|data|app):/i.test(src)) return src;
+    if (/^(https:\/\/|data:)/i.test(src)) return src;
     const f = this.app.vault.getAbstractFileByPath(src);
     return f instanceof obsidian.TFile ? this.app.vault.getResourcePath(f) : null;
   }
@@ -401,7 +487,7 @@ var DashboardView = class extends obsidian.Component {
         for (const [m, el] of Object.entries(transitionButtons)) el.toggleClass("is-active", m === mode);
         stage?.setAttribute("data-transition", mode);
         updateCarousel(0);
-        void this.plugin.saveData(s);
+        void this.plugin.saveSettings("transitionMode", false).catch(error => this.plugin.reportError(error));
       });
       transitionButtons[mode] = b;
     }
@@ -414,7 +500,7 @@ var DashboardView = class extends obsidian.Component {
     viewBtn.addEventListener("click", () => {
       this.viewMode = this.viewMode === "carousel" ? "grid" : "carousel";
       s.viewMode = this.viewMode;
-      void this.plugin.saveData(s);
+      void this.plugin.saveSettings("viewMode", false).catch(error => this.plugin.reportError(error));
       void this.render();
     });
 
@@ -758,6 +844,10 @@ var DashboardView = class extends obsidian.Component {
         const active = filtered[this.activeIndex];
         updateCards.get(vault.id)?.(this.effectiveProfile(vault, index));
         updateBackdrop(active, this.activeIndex);
+        if (this.refreshWhenClosed) {
+          this.refreshWhenClosed = false;
+          this.plugin.refreshViews();
+        }
       };
       closeEditor = finish;
 
@@ -855,7 +945,7 @@ var DashboardView = class extends obsidian.Component {
             const file = fileInput.files?.[0];
             fileInput.value = "";
             if (!file) return;
-            if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type) || file.size > 3 * 1024 * 1024) {
+            if (!Object.values(IMAGE_MIME_TYPES).includes(file.type) || file.size > MAX_IMAGE_BYTES) {
               new obsidian.Notice("Elige una imagen PNG, JPEG, WebP o GIF de hasta 3 MiB.");
               return;
             }
@@ -907,14 +997,9 @@ var DashboardView = class extends obsidian.Component {
       const saveBtn = actions.createEl("button", { cls: "mosaic-cta", text: "Guardar tarjeta", attr: { type: "button" } });
       const saveProfile = async (profile) => {
         if (savingProfile) return;
-        const profiles = { ...s.vaultProfiles };
-        if (profile) profiles[vault.id] = profile;
-        else delete profiles[vault.id];
-
         savingProfile = resetBtn.disabled = saveBtn.disabled = true;
         try {
-          await this.plugin.saveData({ ...s, vaultProfiles: profiles });
-          s.vaultProfiles = profiles;
+          await this.plugin.saveProfile(vault.id, profile);
           if (this.generation === generation && closeEditor === finish) {
             finish();
             if (this.query) renderBody();
@@ -1051,14 +1136,47 @@ var DashboardPlugin = class extends obsidian.Plugin {
     this.modal = null;
     this.switching = false;
     this.disposed = false;
-    await this.loadSettings();
-
     let ipc = null;
     if (obsidian.Platform.isDesktopApp) {
       try { ipc = window.require("electron").ipcRenderer; }
       catch (error) { this.reportError(error); }
+      try {
+        const fs = window.require("fs");
+        const path = window.require("path");
+        if (fs?.mkdirSync && path?.join) {
+          this.sharedStore = new SharedSettingsStore(fs, path, sharedDirectory(
+            path, window.require("os"), window.require("process")
+          ));
+        }
+      } catch (error) {
+        this.sharedUnavailable = true;
+        this.reportError(error);
+        new obsidian.Notice("No se pudo acceder a los ajustes compartidos de Mosaic.");
+      }
     }
     this.backend = new VaultBackend(this.app, ipc);
+    try {
+      await this.loadSettings();
+    } catch (error) {
+      if (!this.sharedStore || !this.settings) throw error;
+      this.sharedStore = null;
+      this.sharedUnavailable = true;
+      this.reportError(error);
+      new obsidian.Notice("No se pudieron cargar los ajustes compartidos de Mosaic.");
+    }
+    if (this.sharedStore) {
+      const reload = () => {
+        if (this.syncSharedSafely()) this.refreshViews();
+      };
+      try {
+        const watcher = this.sharedStore.watch(reload);
+        watcher.on("error", error => this.reportError(error));
+        this.register(() => watcher.close());
+      } catch (error) {
+        this.reportError(error);
+      }
+      this.registerDomEvent(window, "focus", reload);
+    }
 
     // Retira pestañas antiguas `dashboard-view` heredadas de 0.1.0 sin perder notas ni Canvas.
     const plugin = this;
@@ -1087,6 +1205,7 @@ var DashboardPlugin = class extends obsidian.Plugin {
   activateView() {
     if (this.disposed) return;
     if (this.modal) return;
+    this.syncSharedSafely();
     this.modal = new DashboardModal(this);
     this.modal.open();
   }
@@ -1098,7 +1217,9 @@ var DashboardPlugin = class extends obsidian.Plugin {
     this.switching = true;
     try {
       // Save settings before opening a destination; a failed save must keep this window open.
-      await this.saveData(this.settings);
+      await this.pendingProfileSave;
+      await this.saveData(this.sharedStore ? this.localSettings : this.settings);
+      this.syncSharedSafely();
       const opened = this.backend.open(id);
       if (opened && this.settings.closeOnVaultSwitch) window.close();
     } finally {
@@ -1106,16 +1227,120 @@ var DashboardPlugin = class extends obsidian.Plugin {
     }
   }
   refreshViews() {
-    if (this.modal?.renderer) this.modal.renderer.renderSoon();
+    const renderer = this.modal?.renderer;
+    if (!renderer) return;
+    if (renderer.editingId) {
+      renderer.refreshWhenClosed = true;
+      return;
+    }
+    renderer.viewMode = this.settings.viewMode;
+    renderer.transitionMode = this.settings.transitionMode;
+    renderer.renderSoon();
+  }
+  async portableImage(source) {
+    const ref = sanitizeImageRef(source);
+    if (!ref || /^(data:|https:\/\/)/i.test(ref)) return ref;
+    const file = this.app.vault.getAbstractFileByPath(ref);
+    const extension = file instanceof obsidian.TFile ? file.extension.toLowerCase() : "";
+    const mime = Object.hasOwn(IMAGE_MIME_TYPES, extension) ? IMAGE_MIME_TYPES[extension] : null;
+    if (!mime || file.stat.size > MAX_IMAGE_BYTES) throw new Error("La portada debe ser una imagen PNG, JPEG, WebP o GIF de hasta 3 MiB.");
+    const bytes = await this.app.vault.readBinary(file);
+    if (!bytes.byteLength || bytes.byteLength > MAX_IMAGE_BYTES) throw new Error("Tamaño de portada no válido.");
+    return `data:${mime};base64,${obsidian.arrayBufferToBase64(bytes)}`;
+  }
+  async legacyImage(source) {
+    try {
+      return await this.portableImage(source);
+    } catch (error) {
+      this.reportError(error);
+      return "";
+    }
+  }
+  syncShared(force = false) {
+    if (!this.sharedStore) return false;
+    const changed = this.sharedStore.refresh();
+    if (!changed && !force) return false;
+    const preferences = Object.fromEntries(SHARED_PREFERENCES.map(key => [
+      key, this.sharedStore.records.get(key)?.value ?? DEFAULT_SETTINGS[key],
+    ]));
+    const vaultProfiles = Object.fromEntries(
+      [...this.sharedStore.records]
+        .filter(([key, { value }]) => SHARED_PROFILE_KEY.test(key) && value && typeof value === "object")
+        .map(([key, { value }]) => [key.slice(6), value])
+    );
+    Object.assign(this.settings, sanitizeSettings({
+      ...preferences, vaultProfiles, showSelectorOnStartup: this.settings.showSelectorOnStartup,
+    }));
+    return true;
+  }
+  syncSharedSafely() {
+    try {
+      return this.syncShared();
+    } catch (error) {
+      this.reportError(error);
+      return false;
+    }
   }
   async loadSettings() {
     const data = await this.loadData();
     // Las versiones anteriores guardaban openOnStartup=true incluso sin elección del usuario.
     this.settings = { ...(data || {}), ...sanitizeSettings(data) };
+    this.localSettings = { ...(data || {}) };
+    if (!this.sharedStore) return;
+    const store = this.sharedStore;
+    store.refresh();
+    for (const key of SHARED_PREFERENCES) {
+      if (store.records.has(key)) continue;
+      const value = key === "bgImage" ? await this.legacyImage(this.settings[key]) : this.settings[key];
+      store.write(key, value, true);
+    }
+    for (const [id, profile] of Object.entries(this.settings.vaultProfiles)) {
+      const key = `vault-${id}`;
+      if (store.records.has(key)) continue;
+      const bgImage = await this.legacyImage(profile.bgImage);
+      store.write(key, { ...profile, bgImage }, true);
+    }
+    this.syncShared(true);
   }
-  async saveSettings() {
-    await this.saveData(this.settings);
-    this.refreshViews();
+  async saveSettings(key, refresh = true) {
+    if (this.sharedUnavailable) throw new Error("Los ajustes compartidos de Mosaic no están disponibles.");
+    if (!this.sharedStore) {
+      await this.saveData(this.settings);
+    } else if (key === "showSelectorOnStartup") {
+      this.localSettings.showSelectorOnStartup = this.settings.showSelectorOnStartup;
+      await this.saveData(this.localSettings);
+    } else {
+      try {
+        const value = key === "bgImage" ? await this.portableImage(this.settings[key]) : this.settings[key];
+        this.sharedStore.write(key, value);
+      } finally {
+        this.syncShared(true);
+      }
+    }
+    if (refresh) this.refreshViews();
+  }
+  async saveProfile(id, profile) {
+    const save = async () => {
+      if (this.sharedUnavailable) throw new Error("Los perfiles compartidos de Mosaic no están disponibles.");
+      if (this.sharedStore) {
+        if (profile) profile = { ...profile, bgImage: await this.portableImage(profile.bgImage) };
+        this.sharedStore.write(`vault-${id}`, profile);
+        this.syncShared();
+      } else {
+        const vaultProfiles = { ...this.settings.vaultProfiles };
+        if (profile) vaultProfiles[id] = profile;
+        else delete vaultProfiles[id];
+        await this.saveData({ ...this.settings, vaultProfiles });
+        this.settings.vaultProfiles = vaultProfiles;
+      }
+    };
+    const pending = save();
+    this.pendingProfileSave = pending;
+    try {
+      await pending;
+    } finally {
+      if (this.pendingProfileSave === pending) this.pendingProfileSave = null;
+    }
   }
   onunload() {
     this.disposed = true;
@@ -1132,6 +1357,8 @@ module.exports._internals = {
   sanitizeSettings,
   sanitizeVaultProfile,
   sanitizeImageRef,
+  SharedSettingsStore,
+  sharedDirectory,
   filterVaults,
   nextIndex,
 };

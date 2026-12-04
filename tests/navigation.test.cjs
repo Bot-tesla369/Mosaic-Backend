@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
+const os = require('node:os');
 
 function fixture(registry = { a: { path: '/notes/Actual', ts: 1 }, b: { path: '/notes/Trabajo', ts: 2 } }) {
   const calls = [];
@@ -24,6 +25,10 @@ function fixture(registry = { a: { path: '/notes/Actual', ts: 1 }, b: { path: '/
   let cancellations = 0;
   const api = {
     Component, Modal, ItemView: Component, Plugin: class {}, PluginSettingTab: class {},
+    TFile: class {
+      constructor(extension, size) { this.extension = extension; this.stat = { size }; }
+    },
+    arrayBufferToBase64(bytes) { return Buffer.from(bytes).toString('base64'); },
     Platform: { isDesktopApp: true },
     debounce(fn) { fn.cancel = () => { cancellations++; }; return fn; }
   };
@@ -45,7 +50,7 @@ function fixture(registry = { a: { path: '/notes/Actual', ts: 1 }, b: { path: '/
   plugin.settings = { closeOnVaultSwitch: true };
   plugin.backend = new context.module.exports.VaultBackend(app, ipc);
   plugin.saveData = async () => calls.push(['save']);
-  return { ...context.module.exports, app, plugin, ipc, calls, setResult: (r) => result = r, cancellations: () => cancellations };
+  return { ...context.module.exports, api, app, plugin, ipc, calls, setResult: (r) => result = r, cancellations: () => cancellations };
 }
 
 test('registered vaults sort current first and do not confuse equal names', () => {
@@ -247,4 +252,96 @@ test('keeps legacy tags and searches each independent tag in a saved profile', (
   const limited = sanitizeVaultProfile({ tags });
   assert.equal(limited.tags[0].length, 28);
   assert.equal(limited.tags.length, 8);
+});
+
+async function sharedWindow(directory, legacy) {
+  const f = fixture();
+  const { SharedSettingsStore } = f.DashboardPlugin._internals;
+  f.plugin.sharedStore = new SharedSettingsStore(fs, path, directory);
+  f.plugin.loadData = async () => legacy;
+  await f.plugin.loadSettings();
+  return f;
+}
+
+test('an existing and a newly opened vault see the same migrated and newly edited profiles', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mosaic-test-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const cover = 'data:image/png;base64,iVBORw0KGgo=';
+  const first = await sharedWindow(directory, {
+    accent: '#ab1230', showSelectorOnStartup: true,
+    vaultProfiles: { b: { title: 'Compartido', tag: 'Personal', bgType: 'image', bgImage: cover } },
+  });
+  const second = await sharedWindow(directory, {
+    accent: '#00abff', showSelectorOnStartup: false,
+    vaultProfiles: { a: { description: 'Descripción local' }, b: { title: 'Versión anterior' } },
+  });
+  assert.equal(first.plugin.syncShared(), true);
+  for (const window of [first, second]) {
+    assert.equal(window.plugin.settings.accent, '#ab1230');
+    assert.equal(window.plugin.settings.vaultProfiles.b.bgImage, cover);
+    assert.equal(window.plugin.settings.vaultProfiles.b.tags[0], 'Personal');
+    assert.equal(window.plugin.settings.vaultProfiles.a.description, 'Descripción local');
+  }
+  assert.equal(first.plugin.settings.showSelectorOnStartup, true);
+  assert.equal(second.plugin.settings.showSelectorOnStartup, false);
+
+  await second.plugin.saveProfile('b', { ...second.plugin.settings.vaultProfiles.b, title: 'Editado en Trabajo' });
+  first.plugin.settings.viewMode = 'grid';
+  await first.plugin.saveSettings('viewMode');
+  assert.equal(first.plugin.settings.vaultProfiles.b.title, 'Editado en Trabajo');
+  await second.plugin.saveProfile('a', { ...second.plugin.settings.vaultProfiles.a, tags: ['Skill'] });
+  const reopened = await sharedWindow(directory, {});
+  assert.equal(reopened.plugin.settings.vaultProfiles.a.tags[0], 'Skill');
+  assert.equal(reopened.plugin.settings.vaultProfiles.b.title, 'Editado en Trabajo');
+  assert.equal(reopened.plugin.settings.viewMode, 'grid');
+});
+
+test('reset is shared and an old local profile cannot undo it on reopening', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mosaic-test-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const legacy = { vaultProfiles: { b: { title: 'Anterior' } } };
+  const first = await sharedWindow(directory, legacy);
+  await first.plugin.saveProfile('b', null);
+  const second = await sharedWindow(directory, legacy);
+  assert.equal(second.plugin.settings.vaultProfiles.b, undefined);
+  assert.equal(fs.readFileSync(path.join(directory, 'vault-b.json'), 'utf8'), 'null');
+});
+
+test('copies a selected image from its origin so the other vault never needs the source path', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mosaic-test-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const first = await sharedWindow(directory, {});
+  const source = 'Adjuntos/portada.png';
+  const bytes = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
+  const file = new first.api.TFile('png', bytes.length);
+  first.app.vault.getAbstractFileByPath = name => name === source ? file : null;
+  first.app.vault.readBinary = async requested => {
+    assert.equal(requested, file);
+    return bytes.buffer;
+  };
+  await first.plugin.saveProfile('b', { bgType: 'image', bgImage: source });
+  const second = await sharedWindow(directory, {});
+  assert.equal(second.plugin.settings.vaultProfiles.b.bgImage, 'data:image/png;base64,iVBORw0KGgo=');
+  await assert.rejects(first.plugin.saveProfile('b', { bgType: 'image', bgImage: 'archivo.txt' }));
+  assert.equal(second.plugin.syncShared(), false);
+});
+
+test('shared store notifies open vaults of an atomic profile update', { timeout: 3000 }, async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mosaic-test-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const first = await sharedWindow(directory, {});
+  const second = await sharedWindow(directory, {});
+  let watcher;
+  try {
+    const updated = new Promise(resolve => {
+      watcher = second.plugin.sharedStore.watch(() => {
+        second.plugin.syncShared();
+        resolve(second.plugin.settings.vaultProfiles.b?.title);
+      });
+    });
+    await first.plugin.saveProfile('b', { title: 'En vivo' });
+    assert.equal(await updated, 'En vivo');
+  } finally {
+    watcher?.close();
+  }
 });
