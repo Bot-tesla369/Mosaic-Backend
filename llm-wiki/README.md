@@ -8,6 +8,7 @@ Plugin de Obsidian (`mosaicbackend`, «Mosaic-Backend»). Selector interactivo d
 ## Reglas
 - Sin dashboard interno (notas recientes, carpetas ni grafo); solo backend y selector visual de bóvedas.
 - El selector se abre desde la cinta lateral o la paleta de comandos. La apertura automática exige activar **Abrir al iniciar** en los ajustes de la bóveda.
+- En 0.3.2 el modal ocupa casi toda la ventana y recibe el foco inicial para navegar con las flechas. Pulsa `/` para buscar. Los ajustes de desenfoque y oscurecimiento afectan al fondo ambiental.
 - Al cambiar de bóveda: guardar → abrir destino → cerrar la ventana (opcional) solo si `vault-open` devuelve `true`.
 - No editar `obsidian.json` ni leer notas de otras bóvedas ni persistir rutas del disco en `vaultProfiles` (indexar por ID).
 - Móvil: sin APIs de Electron.

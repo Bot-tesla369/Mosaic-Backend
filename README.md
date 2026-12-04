@@ -2,7 +2,7 @@
 
 Selector visual e interactivo de bóvedas para Obsidian, sin dashboard ni paneles pesados. Interfaz en español, archivos locales y sin servicios externos.
 
-## Vista previa de la interfaz
+## Vista previa de la interfaz anterior a 0.3.2
 
 ![Selector interactivo de Mosaic-Backend](docs/screenshots/mosaic-carousel.png)
 
@@ -21,9 +21,10 @@ Si prefieres ver el selector al entrar, activa **Abrir al iniciar** en los ajust
 - **Solo selector/backend de bóvedas:** se ha retirado el antiguo dashboard (notas recientes, carpetas y grafo) para priorizar una experiencia rápida enfocada en cambiar entre bóvedas.
 - **Tarjetas personalizables por bóveda:** cada bóveda puede tener **título personalizado**, **descripción breve**, **etiqueta corta**, **color de acento**, **desenfoque**, **oscurecimiento** y **fondo propio** (5 animaciones fluidas, imagen local/URL o color sólido).
 - **Transiciones estilo teléfono:** elige entre **Deslizar** (carrusel interactivo), **Desvanecer** (crossfade suave) o **Apilado**, acompañados de un fondo ambiental que cambia con desvanecimiento cruzado al pasar de una bóveda a otra.
+- **Vista ampliada:** el selector ocupa casi toda la ventana de Obsidian y la portada central aprovecha el espacio del carrusel. El desenfoque y el oscurecimiento de cada bóveda se aplican al fondo ambiental y la portada conserva su nitidez.
 - **Interacción fluida:**
   - Arrastra con el ratón o el dedo (`pointer` / táctil) o navega con la rueda / trackpad.
-  - Atajos de teclado: `←` / `→` cambian de tarjeta, `Enter` abre la bóveda enfocada, `E` abre el editor de la tarjeta actual, `/` enfoca el buscador y `Esc` cierra el panel.
+  - Usa `←` / `→` desde que abres el selector para cambiar de tarjeta y `Enter` para abrir la bóveda activa. Pulsa `E` para editar la tarjeta, `/` para enfocar el buscador o `Esc` para cerrar el panel.
   - Toggle rápido entre **Carrusel** y **Cuadrícula** en la barra superior.
 
 ## Cambio de bóvedas y compatibilidad

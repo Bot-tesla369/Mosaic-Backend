@@ -12,7 +12,11 @@ function fixture(registry = { a: { path: '/notes/Actual', ts: 1 }, b: { path: '/
     registerEvent() {}
   }
   class Modal {
-    constructor(app) { this.app = app; this.modalEl = { addClass() {}, setAttr() {} }; this.contentEl = { empty() {} }; }
+    constructor(app) {
+      this.app = app;
+      this.modalEl = { addClass() {}, setAttr() {}, focus: (options) => calls.push(['focus-modal', options.preventScroll]) };
+      this.contentEl = { empty() {} };
+    }
     setTitle(title) { this.title = title; }
     open() { this.onOpen(); }
     close() { this.onClose(); }
@@ -156,6 +160,8 @@ test('modal is reused and closing stops renders, graph resources and event subsc
   f.DashboardView.prototype.onload = function () { this.cleanups.push(() => releases++); };
   f.plugin.activateView();
   const modal = f.plugin.modal;
+  assert.equal(modal.hasInitialInputFocus, false);
+  assert.deepEqual(f.calls, [['focus-modal', true]]);
   f.plugin.activateView();
   assert.equal(f.plugin.modal, modal);
   f.plugin.closeModal();

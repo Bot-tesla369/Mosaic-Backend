@@ -1,10 +1,10 @@
-/* Mosaic-Backend 0.3.0 — Selector interactivo de bóvedas estilo móvil */
+/* Mosaic-Backend 0.3.2 — Selector interactivo de bóvedas */
 
 .modal.mosaic-modal {
-  width: min(1240px, 94vw);
-  max-width: 94vw;
-  height: min(820px, 90vh);
-  max-height: 90vh;
+  width: calc(100vw - 32px);
+  max-width: none;
+  height: calc(100dvh - 32px);
+  max-height: none;
   padding: 0;
   overflow: hidden;
   border-radius: 24px;
@@ -13,13 +13,17 @@
   box-shadow: 0 32px 90px rgba(0, 0, 0, 0.72);
 }
 
-.mosaic-modal .modal-title {
+.mosaic-modal > :is(.modal-header, .modal-title) {
   display: none;
 }
 
-.mosaic-modal .modal-close-button {
-  top: 16px;
-  right: 16px;
+.mosaic-modal:focus {
+  outline: none;
+}
+
+.modal.mosaic-modal > :is(.modal-close-button, .modal-header-button) {
+  top: 20px;
+  inset-inline-end: 20px;
   z-index: 20;
   border-radius: 999px;
   background: rgba(16, 16, 22, 0.65);
@@ -56,19 +60,19 @@
 .mosaic-bg-layer,
 .mosaic-bg-dim,
 .mosaic-card-media,
-.mosaic-card-bg,
-.mosaic-card-dim {
+.mosaic-card-bg {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 
 .mosaic-backdrop {
-  inset: -48px;
+  isolation: isolate;
   z-index: 0;
 }
 
 .mosaic-bg-layer {
+  inset: -48px;
   background-size: cover;
   background-position: center;
   opacity: 0;
@@ -83,7 +87,8 @@
 
 .mosaic-bg-dim {
   z-index: 1;
-  transition: background 0.45s ease;
+  background-image: radial-gradient(ellipse at center, transparent 42%, rgba(5, 5, 8, 0.52) 100%);
+  transition: background-color 0.45s ease;
 }
 
 .mosaic-card-bg {
@@ -146,8 +151,8 @@
 }
 
 @keyframes mosaicPulse {
-  0%, 100% { transform: scale(1.02); opacity: 0.92; }
-  50% { transform: scale(1.1); opacity: 1; }
+  0%, 100% { scale: 1; }
+  50% { scale: 1.08; }
 }
 
 @keyframes mosaicWaves {
@@ -355,8 +360,8 @@ button.mosaic-icon-btn:hover {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(620px, 78%);
-  height: min(460px, 86%);
+  width: 76%;
+  height: 94%;
   border-radius: 26px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -387,7 +392,7 @@ button.mosaic-icon-btn:hover {
   height: 100%;
   padding: 24px 26px;
   box-sizing: border-box;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.38) 50%, rgba(0, 0, 0, 0.82) 100%);
+  background: linear-gradient(to bottom, transparent 50%, rgba(0, 0, 0, 0.44) 76%, rgba(0, 0, 0, 0.84));
 }
 
 .mosaic-card-badges {
@@ -607,6 +612,10 @@ button.mosaic-dot.is-active {
   font-size: 1.25rem;
 }
 
+.mosaic-grid-card .mosaic-card-content {
+  background: linear-gradient(to bottom, transparent 20%, rgba(0, 0, 0, 0.84));
+}
+
 /* ---------- Drawer lateral de personalización ---------- */
 .mosaic-editor-drawer {
   position: absolute;
@@ -765,17 +774,21 @@ button.mosaic-ghost-btn:hover {
 
 @media (max-width: 680px) {
   .modal.mosaic-modal {
-    width: 96vw;
-    max-width: 96vw;
-    height: 92vh;
-    max-height: 92vh;
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
   }
   .mosaic-shell {
     padding: 14px 14px 12px;
   }
+  .modal.mosaic-modal > :is(.modal-close-button, .modal-header-button) {
+    top: 14px;
+    inset-inline-end: 14px;
+  }
   .mosaic-slide-card {
     width: 90%;
-    height: 84%;
+  }
+  .mosaic-slide-card .mosaic-card-content {
+    padding: 16px;
   }
   .mosaic-hints {
     display: none;
@@ -787,8 +800,9 @@ button.mosaic-ghost-btn:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-anim],
+  .mosaic-root [data-anim],
   .mosaic-bg-layer,
+  .mosaic-bg-dim,
   .mosaic-slide-card,
   .mosaic-editor-drawer,
   .mosaic-dot {

@@ -206,10 +206,10 @@ var DashboardSettingTab = class extends obsidian.PluginSettingTab {
         .setDesc("Ruta dentro de la bóveda actual (p. ej. Adjuntos/fondo.jpg) o URL https://…")
         .addText((t) => t.setValue(s.bgImage).onChange(async (v) => { s.bgImage = sanitizeImageRef(v); await save(); }));
       new obsidian.Setting(containerEl)
-        .setName("Desenfoque del fondo (px)")
+        .setName("Desenfoque ambiental (px)")
         .addSlider((sl) => sl.setLimits(0, 40, 1).setValue(s.bgBlur).setDynamicTooltip().onChange(async (v) => { s.bgBlur = v; await save(); }));
       new obsidian.Setting(containerEl)
-        .setName("Oscurecimiento (%)")
+        .setName("Oscurecimiento ambiental (%)")
         .addSlider((sl) => sl.setLimits(0, 95, 5).setValue(s.bgDim).setDynamicTooltip().onChange(async (v) => { s.bgDim = v; await save(); }));
     }
 
@@ -297,27 +297,21 @@ var DashboardView = class extends obsidian.Component {
     };
   }
 
-  applyLayerVisual(layerEl, dimEl, profile) {
-    layerEl.className = "mosaic-bg-layer is-visible";
+  applyMedia(layerEl, profile) {
     layerEl.style.backgroundImage = "";
     layerEl.style.backgroundColor = "";
-    layerEl.style.filter = "";
     layerEl.removeAttribute("data-anim");
     layerEl.style.setProperty("--mosaic-card-accent", profile.displayAccent);
 
     const url = profile.bgType === "image" ? this.resolveImageUrl(profile.bgImage) : null;
     if (url) {
       layerEl.style.backgroundImage = `url("${url.replace(/"/g, '\\"')}")`;
-      layerEl.style.filter = profile.bgBlur > 0 ? `blur(${profile.bgBlur}px)` : "";
     } else if (profile.bgType === "color") {
       layerEl.style.backgroundColor = profile.bgColor;
     } else {
       layerEl.setAttribute("data-anim", profile.bgAnim || "aurora");
     }
-    if (dimEl) {
-      const dim = profile.bgType === "color" ? Math.min(profile.bgDim, 35) : profile.bgDim;
-      dimEl.style.background = `rgba(0, 0, 0, ${dim / 100})`;
-    }
+    return Boolean(url);
   }
 
   async openVaultCard(vault, cardEl) {
@@ -346,10 +340,11 @@ var DashboardView = class extends obsidian.Component {
 
     /* ---------- Fondo ambiental con crossfade ---------- */
     const backdrop = root.createDiv({ cls: "mosaic-backdrop", attr: { "aria-hidden": "true" } });
-    const bgA = backdrop.createDiv({ cls: "mosaic-bg-layer is-visible" });
+    const bgA = backdrop.createDiv({ cls: "mosaic-bg-layer" });
     const bgB = backdrop.createDiv({ cls: "mosaic-bg-layer" });
     const bgDim = backdrop.createDiv({ cls: "mosaic-bg-dim" });
     const layers = [bgA, bgB];
+    let backdropValues = [];
 
     /* ---------- Carga de bóvedas ---------- */
     let allVaults = [];
@@ -447,17 +442,22 @@ var DashboardView = class extends obsidian.Component {
     let counterEl = null;
 
     const updateBackdrop = (vault, idx) => {
-      if (!vault) {
-        bgA.className = "mosaic-bg-layer is-visible";
-        bgA.setAttribute("data-anim", s.bgAnim || "aurora");
-        return;
-      }
-      const profile = this.effectiveProfile(vault, idx);
+      const profile = vault ? this.effectiveProfile(vault, idx) : {
+        ...defaultProfileFromSettings(s),
+        displayAccent: s.accent,
+      };
+      const { bgType, bgImage, bgColor, bgAnim, bgBlur, bgDim: dim, displayAccent } = profile;
+      const values = [bgType, bgImage, bgColor, bgAnim, bgBlur, dim, displayAccent];
+      if (values.every((value, index) => value === backdropValues[index])) return;
+      backdropValues = values;
       root.style.setProperty("--mosaic-accent", profile.displayAccent);
       const nextLayerIdx = 1 - this.backdropLayer;
       const incoming = layers[nextLayerIdx];
       const outgoing = layers[this.backdropLayer];
-      this.applyLayerVisual(incoming, bgDim, profile);
+      const hasImage = this.applyMedia(incoming, profile);
+      incoming.style.filter = hasImage && bgBlur > 0 ? `blur(${bgBlur}px)` : "";
+      const opacity = bgType === "color" ? Math.min(dim, 35) : dim;
+      bgDim.style.backgroundColor = `rgba(0, 0, 0, ${opacity / 100})`;
       incoming.addClass("is-visible");
       outgoing.removeClass("is-visible");
       this.backdropLayer = nextLayerIdx;
@@ -470,7 +470,7 @@ var DashboardView = class extends obsidian.Component {
       const mode = this.transitionMode;
       stage.setAttribute("data-transition", mode);
       const activeVault = filtered[this.activeIndex];
-      updateBackdrop(activeVault, this.activeIndex);
+      if (!dragPx) updateBackdrop(activeVault, this.activeIndex);
 
       const width = stage.clientWidth || 760;
       const dragRatio = Math.max(-0.45, Math.min(0.45, dragPx / Math.max(320, width * 0.6)));
@@ -532,8 +532,7 @@ var DashboardView = class extends obsidian.Component {
       cardEl.style.setProperty("--mosaic-card-accent", profile.displayAccent);
       const media = cardEl.createDiv({ cls: "mosaic-card-media" });
       const bg = media.createDiv({ cls: "mosaic-card-bg" });
-      const dim = media.createDiv({ cls: "mosaic-card-dim" });
-      this.applyLayerVisual(bg, dim, profile);
+      this.applyMedia(bg, profile);
 
       const content = cardEl.createDiv({ cls: "mosaic-card-content" });
       const badges = content.createDiv({ cls: "mosaic-card-badges" });
@@ -819,22 +818,22 @@ var DashboardView = class extends obsidian.Component {
         clear.addEventListener("click", () => { draft.accent = ""; col.value = s.accent; applyPreview(); });
       });
 
-      addField(`Desenfoque de fondo (${draft.bgBlur} px)`, (g) => {
+      addField(`Desenfoque ambiental (${draft.bgBlur} px)`, (g) => {
         const lbl = g.querySelector("label");
         const sl = g.createEl("input", { attr: { type: "range", min: "0", max: "40", step: "1", value: String(draft.bgBlur) } });
         sl.addEventListener("input", () => {
           draft.bgBlur = clamp(sl.value, 8, 0, 40);
-          lbl.setText(`Desenfoque de fondo (${draft.bgBlur} px)`);
+          lbl.setText(`Desenfoque ambiental (${draft.bgBlur} px)`);
           applyPreview();
         });
       });
 
-      addField(`Oscurecimiento (${draft.bgDim}%)`, (g) => {
+      addField(`Oscurecimiento ambiental (${draft.bgDim}%)`, (g) => {
         const lbl = g.querySelector("label");
         const sl = g.createEl("input", { attr: { type: "range", min: "0", max: "95", step: "5", value: String(draft.bgDim) } });
         sl.addEventListener("input", () => {
           draft.bgDim = clamp(sl.value, 48, 0, 95);
-          lbl.setText(`Oscurecimiento (${draft.bgDim}%)`);
+          lbl.setText(`Oscurecimiento ambiental (${draft.bgDim}%)`);
           applyPreview();
         });
       });
@@ -883,7 +882,7 @@ var DashboardView = class extends obsidian.Component {
         }
         return;
       }
-      if (document.activeElement === searchInput) {
+      if (root.ownerDocument.activeElement === searchInput) {
         if (ev.key === "Enter" && filtered[this.activeIndex]) {
           ev.preventDefault();
           void this.openVaultCard(filtered[this.activeIndex]);
@@ -956,13 +955,16 @@ class DashboardModal extends obsidian.Modal {
   constructor(plugin) {
     super(plugin.app);
     this.plugin = plugin;
+    this.hasInitialInputFocus = false;
     this.modalEl.addClass("mosaic-modal");
     this.modalEl.setAttr("aria-label", "Mosaic: selector interactivo de bóvedas");
+    this.modalEl.setAttr("tabindex", "-1");
     this.setTitle("Mosaic-Backend");
   }
   onOpen() {
     this.renderer = new DashboardView(this.app, this.plugin, this.contentEl);
     this.renderer.load();
+    this.modalEl.focus({ preventScroll: true });
   }
   onClose() {
     this.renderer?.unload();
@@ -997,7 +999,7 @@ var DashboardPlugin = class extends obsidian.Plugin {
 
     this.addRibbonIcon("layers", "Mosaic-Backend: selector de bóvedas", () => this.activateView());
     this.addCommand({ id: "open", name: "Abrir selector de bóvedas", callback: () => this.activateView() });
-    this.addCommand({ id: "switch-vault", name: "Cambiar de bóveda", callback: () => this.openVaultSwitcher() });
+    this.addCommand({ id: "switch-vault", name: "Cambiar de bóveda", callback: () => this.activateView() });
     this.addSettingTab(new DashboardSettingTab(this.app, this));
 
     this.app.workspace.onLayoutReady(() => {
@@ -1014,11 +1016,6 @@ var DashboardPlugin = class extends obsidian.Plugin {
     if (this.modal) return;
     this.modal = new DashboardModal(this);
     this.modal.open();
-  }
-  openVaultSwitcher() {
-    this.activateView();
-    const input = this.modal?.contentEl.querySelector(".mosaic-search");
-    input?.focus();
   }
   closeModal() {
     this.modal?.close();
