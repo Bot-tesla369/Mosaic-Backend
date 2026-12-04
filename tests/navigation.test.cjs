@@ -223,3 +223,28 @@ test('sanitizes vault profiles, rejects unsafe images and filters by title/descr
   assert.equal(nextIndex(0, 1, 3), 1);
   assert.equal(nextIndex(2, 1, 3), 2);
 });
+
+test('keeps legacy tags and searches each independent tag in a saved profile', () => {
+  const f = fixture();
+  const { sanitizeSettings, sanitizeVaultProfile, filterVaults } = f.DashboardPlugin._internals;
+  const clean = sanitizeSettings({
+    vaultProfiles: {
+      a: { tag: 'Investigación y desarrollo' },
+      b: { tag: 'Anterior', tags: [' Personal ', 'Skill', 'personal', '', 3] },
+      c: { tag: 'Borrada', tags: [] },
+    },
+  });
+  assert.deepEqual([...clean.vaultProfiles.a.tags], ['Investigación y desarrollo']);
+  assert.deepEqual([...clean.vaultProfiles.b.tags], ['Personal', 'Skill']);
+  assert.deepEqual([...clean.vaultProfiles.c.tags], []);
+
+  const vaults = [{ id: 'a', name: 'Actual' }, { id: 'b', name: 'Proyectos' }];
+  assert.equal(filterVaults(vaults, clean.vaultProfiles, 'skill')[0].id, 'b');
+  assert.equal(filterVaults(vaults, clean.vaultProfiles, 'desarrollo')[0].id, 'a');
+  assert.equal(filterVaults(vaults, clean.vaultProfiles, 'anterior').length, 0);
+
+  const tags = ['x'.repeat(35), ...Array.from({ length: 9 }, (_, index) => `Tag ${index}`)];
+  const limited = sanitizeVaultProfile({ tags });
+  assert.equal(limited.tags[0].length, 28);
+  assert.equal(limited.tags.length, 8);
+});

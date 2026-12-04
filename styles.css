@@ -1,4 +1,4 @@
-/* Mosaic-Backend 0.3.2 — Selector interactivo de bóvedas */
+/* Mosaic-Backend 0.3.3 — Selector interactivo de bóvedas */
 
 .modal.mosaic-modal {
   width: calc(100vw - 32px);
@@ -6,7 +6,7 @@
   height: calc(100dvh - 32px);
   max-height: none;
   padding: 0;
-  overflow: hidden;
+  overflow: clip;
   border-radius: 24px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: #060609;
@@ -36,7 +36,7 @@
   min-height: 0;
   margin: 0;
   padding: 0 !important;
-  overflow: hidden !important;
+  overflow: clip !important;
 }
 
 .mosaic-root {
@@ -49,7 +49,7 @@
   position: relative;
   width: 100%;
   height: 100%;
-  overflow: hidden;
+  overflow: clip;
   color: var(--mosaic-text);
   background: #050508;
   user-select: none;
@@ -402,6 +402,10 @@ button.mosaic-icon-btn:hover {
   flex-wrap: wrap;
 }
 
+.mosaic-card-tags {
+  display: contents;
+}
+
 .mosaic-pill {
   display: inline-flex;
   align-items: center;
@@ -469,6 +473,10 @@ button.mosaic-edit-chip:hover {
   margin-top: 4px;
   font-size: 0.78rem;
   color: var(--mosaic-muted);
+}
+
+.mosaic-card-realname[hidden] {
+  display: none;
 }
 
 .mosaic-card-desc {
@@ -682,6 +690,11 @@ button.mosaic-dot.is-active {
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--mosaic-muted);
+}
+
+.mosaic-field-hint {
+  color: var(--mosaic-muted);
+  font-size: 0.75rem;
 }
 
 .mosaic-field input[type="text"],

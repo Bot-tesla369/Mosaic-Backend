@@ -2,13 +2,15 @@
 
 Selector visual e interactivo de bóvedas para Obsidian, sin dashboard ni paneles pesados. Interfaz en español, archivos locales y sin servicios externos.
 
-## Vista previa de la interfaz anterior a 0.3.2
+## Vista previa de Mosaic 0.3.3
 
-![Selector interactivo de Mosaic-Backend](docs/screenshots/mosaic-carousel.png)
+Carrusel con las etiquetas **Personal** y **Skill** en una bóveda de demostración.
 
-| Modo carrusel (deslizamiento estilo teléfono) | Personalización por bóveda |
-|---|---|
-| [![Carrusel de Mosaic-Backend](docs/screenshots/mosaic-carousel.png)](docs/screenshots/mosaic-carousel.png)<br>Tarjetas con título propio, descripción breve, etiqueta y fondo animado o imagen con crossfade ambiental. | [![Editor de tarjeta de Mosaic-Backend](docs/screenshots/mosaic-editor.png)](docs/screenshots/mosaic-editor.png)<br>Edición en vivo de título, descripción, etiqueta, tipo de fondo (animación, imagen o color), acento, desenfoque y oscurecimiento. |
+![Carrusel de Mosaic con la bóveda Cuaderno y dos etiquetas independientes](docs/screenshots/mosaic-carousel.png)
+
+En **Personalizar**, escribe `Personal, Skill` en **Etiquetas cortas**. Puedes separar hasta ocho etiquetas con comas o punto y coma. La vista previa actualiza el texto y las etiquetas sin mover la portada. Pulsa **Guardar tarjeta** para aplicar los cambios.
+
+![Editor de Mosaic con el campo Etiquetas cortas y su vista previa en la tarjeta](docs/screenshots/mosaic-editor.png)
 
 ## Abrir Mosaic cuando lo necesites
 
@@ -19,7 +21,7 @@ Si prefieres ver el selector al entrar, activa **Abrir al iniciar** en los ajust
 ## Qué incluye
 
 - **Solo selector/backend de bóvedas:** se ha retirado el antiguo dashboard (notas recientes, carpetas y grafo) para priorizar una experiencia rápida enfocada en cambiar entre bóvedas.
-- **Tarjetas personalizables por bóveda:** cada bóveda puede tener **título personalizado**, **descripción breve**, **etiqueta corta**, **color de acento**, **desenfoque**, **oscurecimiento** y **fondo propio** (5 animaciones fluidas, imagen local/URL o color sólido).
+- **Tarjetas personalizables por bóveda:** cada bóveda puede tener **título personalizado**, **descripción breve**, **varias etiquetas cortas**, **color de acento**, **desenfoque**, **oscurecimiento** y **fondo propio** (5 animaciones fluidas, imagen local/URL o color sólido).
 - **Transiciones estilo teléfono:** elige entre **Deslizar** (carrusel interactivo), **Desvanecer** (crossfade suave) o **Apilado**, acompañados de un fondo ambiental que cambia con desvanecimiento cruzado al pasar de una bóveda a otra.
 - **Vista ampliada:** el selector ocupa casi toda la ventana de Obsidian y la portada central aprovecha el espacio del carrusel. El desenfoque y el oscurecimiento de cada bóveda se aplican al fondo ambiental y la portada conserva su nitidez.
 - **Interacción fluida:**

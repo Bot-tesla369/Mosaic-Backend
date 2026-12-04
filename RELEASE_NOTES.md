@@ -1,5 +1,5 @@
-## 🧩 Mosaic-Backend 0.3.2
+## 🧩 Mosaic-Backend 0.3.3
 
-- El selector ocupa casi toda la ventana de Obsidian y la portada central del carrusel gana espacio. El fondo llega hasta el borde superior.
-- El fondo conserva el desvanecimiento cruzado al cambiar de bóveda. Los ajustes de desenfoque y oscurecimiento se aplican al fondo ambiental, y la portada conserva su nitidez.
-- Al abrir Mosaic, puedes navegar con las flechas de inmediato. Pulsa `/` o haz clic en el buscador para filtrar las bóvedas.
+- La portada se mantiene estable mientras editas el título, la descripción y las etiquetas de una tarjeta.
+- Separa las etiquetas cortas con comas o punto y coma. Por ejemplo, `Personal, Skill` muestra dos etiquetas y permite buscar por cualquiera de ellas. Se conservan las etiquetas de versiones anteriores.
+- El README muestra nuevas capturas del carrusel y del editor.

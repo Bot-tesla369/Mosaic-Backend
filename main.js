@@ -50,12 +50,26 @@ function sanitizeImageRef(v) {
   return s.replace(/^\/+/, "").slice(0, 300);
 }
 
+const MAX_TAGS = 8;
+const MAX_TAG_LENGTH = 28;
+
+function sanitizeTags(tags) {
+  const unique = new Map();
+  for (const value of tags) {
+    const tag = cleanText(value, MAX_TAG_LENGTH);
+    const key = tag.toLowerCase();
+    if (tag && !unique.has(key)) unique.set(key, tag);
+    if (unique.size === MAX_TAGS) break;
+  }
+  return [...unique.values()];
+}
+
 function sanitizeVaultProfile(raw) {
   const o = raw && typeof raw === "object" ? raw : {};
   return {
     title: cleanText(o.title, 80),
     description: cleanText(o.description, 180),
-    tag: cleanText(o.tag, 28),
+    tags: sanitizeTags(Array.isArray(o.tags) ? o.tags : [o.tag]),
     bgType: BG_TYPES.includes(o.bgType) ? o.bgType : "animated",
     bgAnim: ANIM_IDS.includes(o.bgAnim) ? o.bgAnim : "aurora",
     bgImage: sanitizeImageRef(o.bgImage),
@@ -71,7 +85,7 @@ function defaultProfileFromSettings(s, index = 0) {
   return {
     title: "",
     description: "",
-    tag: "",
+    tags: [],
     bgType: BG_TYPES.includes(s.bgMode) ? s.bgMode : "animated",
     bgAnim: anim,
     bgImage: sanitizeImageRef(s.bgImage || ""),
@@ -215,7 +229,7 @@ var DashboardSettingTab = class extends obsidian.PluginSettingTab {
 
     new obsidian.Setting(containerEl)
       .setName("Personalizar tarjetas de bóveda")
-      .setDesc("Edita título, descripción, etiqueta e imagen o animación de cada bóveda.")
+      .setDesc("Edita título, descripción, etiquetas e imagen o animación de cada bóveda.")
       .addButton((b) => b.setButtonText("Abrir selector").setCta().onClick(() => this.plugin.activateView()));
   }
 };
@@ -228,7 +242,8 @@ function filterVaults(vaults, profiles, query) {
   if (!q) return vaults;
   return vaults.filter((v) => {
     const p = profiles && profiles[v.id];
-    const hay = [v.name, p?.title || "", p?.description || "", p?.tag || ""].join(" ").toLocaleLowerCase();
+    const tags = Array.isArray(p?.tags) ? p.tags : [p?.tag];
+    const hay = [v.name, p?.title, p?.description, ...tags].join(" ").toLocaleLowerCase();
     return hay.includes(q);
   });
 }
@@ -285,15 +300,13 @@ var DashboardView = class extends obsidian.Component {
     return f instanceof obsidian.TFile ? this.app.vault.getResourcePath(f) : null;
   }
 
-  effectiveProfile(vault, index) {
+  effectiveProfile(vault, index, stored = this.plugin.settings.vaultProfiles?.[vault.id]) {
     const s = this.plugin.settings;
-    const stored = s.vaultProfiles && s.vaultProfiles[vault.id];
-    const base = defaultProfileFromSettings(s, index);
-    const merged = stored ? sanitizeVaultProfile({ ...base, ...stored }) : base;
+    const profile = stored || defaultProfileFromSettings(s, index);
     return {
-      ...merged,
-      displayTitle: merged.title || vault.name,
-      displayAccent: merged.accent || s.accent,
+      ...profile,
+      displayTitle: profile.title || vault.name,
+      displayAccent: profile.accent || s.accent,
     };
   }
 
@@ -311,7 +324,6 @@ var DashboardView = class extends obsidian.Component {
     } else {
       layerEl.setAttribute("data-anim", profile.bgAnim || "aurora");
     }
-    return Boolean(url);
   }
 
   async openVaultCard(vault, cardEl) {
@@ -330,7 +342,9 @@ var DashboardView = class extends obsidian.Component {
 
   async render() {
     this.generation = (this.generation || 0) + 1;
+    const generation = this.generation;
     this.runCleanups();
+    this.editingId = null;
     this.dirty = false;
     const s = this.plugin.settings;
     const root = this.contentEl;
@@ -344,7 +358,7 @@ var DashboardView = class extends obsidian.Component {
     const bgB = backdrop.createDiv({ cls: "mosaic-bg-layer" });
     const bgDim = backdrop.createDiv({ cls: "mosaic-bg-dim" });
     const layers = [bgA, bgB];
-    let backdropValues = [];
+    let backdropMedia = [];
 
     /* ---------- Carga de bóvedas ---------- */
     let allVaults = [];
@@ -440,27 +454,32 @@ var DashboardView = class extends obsidian.Component {
     let prevBtn = null;
     let nextBtn = null;
     let counterEl = null;
+    let closeEditor;
+    let releaseStage;
+    let savingProfile = false;
+    const updateCards = new Map();
+    this.cleanups.push(() => releaseStage?.());
 
-    const updateBackdrop = (vault, idx) => {
-      const profile = vault ? this.effectiveProfile(vault, idx) : {
+    const updateBackdrop = (vault, idx, profile = vault ? this.effectiveProfile(vault, idx) : {
         ...defaultProfileFromSettings(s),
         displayAccent: s.accent,
-      };
+      }) => {
       const { bgType, bgImage, bgColor, bgAnim, bgBlur, bgDim: dim, displayAccent } = profile;
-      const values = [bgType, bgImage, bgColor, bgAnim, bgBlur, dim, displayAccent];
-      if (values.every((value, index) => value === backdropValues[index])) return;
-      backdropValues = values;
-      root.style.setProperty("--mosaic-accent", profile.displayAccent);
-      const nextLayerIdx = 1 - this.backdropLayer;
-      const incoming = layers[nextLayerIdx];
-      const outgoing = layers[this.backdropLayer];
-      const hasImage = this.applyMedia(incoming, profile);
-      incoming.style.filter = hasImage && bgBlur > 0 ? `blur(${bgBlur}px)` : "";
+      const media = [bgType, bgImage, bgColor, bgAnim];
+      if (media.some((value, index) => value !== backdropMedia[index])) {
+        backdropMedia = media;
+        const incoming = layers[1 - this.backdropLayer];
+        this.applyMedia(incoming, profile);
+        incoming.addClass("is-visible");
+        layers[this.backdropLayer].removeClass("is-visible");
+        this.backdropLayer = 1 - this.backdropLayer;
+      }
+      const layer = layers[this.backdropLayer];
+      root.style.setProperty("--mosaic-accent", displayAccent);
+      layer.style.setProperty("--mosaic-card-accent", displayAccent);
+      layer.style.filter = layer.style.backgroundImage && bgBlur > 0 ? `blur(${bgBlur}px)` : "";
       const opacity = bgType === "color" ? Math.min(dim, 35) : dim;
       bgDim.style.backgroundColor = `rgba(0, 0, 0, ${opacity / 100})`;
-      incoming.addClass("is-visible");
-      outgoing.removeClass("is-visible");
-      this.backdropLayer = nextLayerIdx;
     };
 
     const updateCarousel = (dragPx = 0) => {
@@ -470,7 +489,7 @@ var DashboardView = class extends obsidian.Component {
       const mode = this.transitionMode;
       stage.setAttribute("data-transition", mode);
       const activeVault = filtered[this.activeIndex];
-      if (!dragPx) updateBackdrop(activeVault, this.activeIndex);
+      if (!dragPx && !this.editingId) updateBackdrop(activeVault, this.activeIndex);
 
       const width = stage.clientWidth || 760;
       const dragRatio = Math.max(-0.45, Math.min(0.45, dragPx / Math.max(320, width * 0.6)));
@@ -528,43 +547,59 @@ var DashboardView = class extends obsidian.Component {
     };
 
     const buildCardVisual = (cardEl, vault, index) => {
-      const profile = this.effectiveProfile(vault, index);
-      cardEl.style.setProperty("--mosaic-card-accent", profile.displayAccent);
       const media = cardEl.createDiv({ cls: "mosaic-card-media" });
       const bg = media.createDiv({ cls: "mosaic-card-bg" });
-      this.applyMedia(bg, profile);
+      let previousMedia = [];
+      let previousTags = "";
 
       const content = cardEl.createDiv({ cls: "mosaic-card-content" });
       const badges = content.createDiv({ cls: "mosaic-card-badges" });
       if (vault.current) {
         badges.createSpan({ cls: "mosaic-pill is-current", text: "Bóveda actual" });
       }
-      if (profile.tag) {
-        badges.createSpan({ cls: "mosaic-pill", text: profile.tag });
-      }
+      const tags = badges.createSpan({ cls: "mosaic-card-tags" });
       const editBtn = badges.createEl("button", {
         cls: "mosaic-edit-chip",
-        attr: { type: "button", "aria-label": `Personalizar ${profile.displayTitle}` },
+        attr: { type: "button" },
       });
       obsidian.setIcon(editBtn, "sliders-horizontal");
       editBtn.createSpan({ text: "Personalizar" });
       editBtn.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        this.editingId = vault.id;
         openEditor(vault, index);
       });
 
       const titleWrap = content.createDiv({ cls: "mosaic-card-text" });
-      titleWrap.createEl("h2", { cls: "mosaic-card-title", text: profile.displayTitle });
-      if (profile.title && profile.title !== vault.name) {
-        titleWrap.createSpan({ cls: "mosaic-card-realname", text: vault.name });
-      }
-      if (s.showDescriptions) {
-        const desc = profile.description || (vault.current
-          ? "Espacio activo en esta ventana. Pulsa para volver a tus notas o personaliza su fondo."
-          : "Pulsa para cambiar a esta bóveda o desliza para explorar las demás.");
-        titleWrap.createEl("p", { cls: "mosaic-card-desc", text: desc });
-      }
+      const title = titleWrap.createEl("h2", { cls: "mosaic-card-title" });
+      const realName = titleWrap.createSpan({ cls: "mosaic-card-realname", text: vault.name });
+      const description = s.showDescriptions ? titleWrap.createEl("p", { cls: "mosaic-card-desc" }) : null;
+      const defaultDescription = vault.current
+        ? "Espacio activo en esta ventana. Pulsa para volver a tus notas o personaliza su fondo."
+        : "Pulsa para cambiar a esta bóveda o desliza para explorar las demás.";
+
+      const updateCard = (profile) => {
+        const { bgType, bgImage, bgColor, bgAnim, displayAccent, displayTitle } = profile;
+        const values = [bgType, bgImage, bgColor, bgAnim];
+        if (values.some((value, i) => value !== previousMedia[i])) {
+          this.applyMedia(bg, profile);
+          previousMedia = values;
+        }
+        bg.style.setProperty("--mosaic-card-accent", displayAccent);
+        cardEl.style.setProperty("--mosaic-card-accent", displayAccent);
+        title.setText(displayTitle);
+        realName.hidden = displayTitle === vault.name;
+        description?.setText(profile.description || defaultDescription);
+        editBtn.setAttr("aria-label", `Personalizar ${displayTitle}`);
+
+        const tagKey = profile.tags.join("\n");
+        if (tagKey !== previousTags) {
+          tags.empty();
+          for (const tag of profile.tags) tags.createSpan({ cls: "mosaic-pill", text: tag });
+          previousTags = tagKey;
+        }
+      };
+      updateCards.set(vault.id, updateCard);
+      updateCard(this.effectiveProfile(vault, index));
 
       const cardFoot = content.createDiv({ cls: "mosaic-card-foot" });
       const cta = cardFoot.createEl("button", {
@@ -580,7 +615,11 @@ var DashboardView = class extends obsidian.Component {
     };
 
     const renderBody = () => {
+      releaseStage?.();
+      releaseStage = undefined;
+      updateCards.clear();
       body.empty();
+      stage = null;
       filtered = filterVaults(allVaults, s.vaultProfiles, this.query);
       if (this.activeIndex >= filtered.length) this.activeIndex = Math.max(0, filtered.length - 1);
 
@@ -598,7 +637,9 @@ var DashboardView = class extends obsidian.Component {
           const card = grid.createDiv({ cls: "mosaic-grid-card", attr: { tabindex: "0" } });
           if (vault.current) card.addClass("is-current");
           buildCardVisual(card, vault, idx);
-          card.addEventListener("mouseenter", () => updateBackdrop(vault, idx));
+          card.addEventListener("mouseenter", () => {
+            if (!this.editingId) updateBackdrop(vault, idx);
+          });
           card.addEventListener("click", () => void this.openVaultCard(vault));
         });
       } else {
@@ -669,12 +710,6 @@ var DashboardView = class extends obsidian.Component {
           window.addEventListener("pointermove", onPointerMove);
           window.addEventListener("pointerup", onPointerUp);
           window.addEventListener("pointercancel", onPointerUp);
-          this.cleanups.push(() => {
-            stage?.removeEventListener("pointerdown", onPointerDown);
-            window.removeEventListener("pointermove", onPointerMove);
-            window.removeEventListener("pointerup", onPointerUp);
-            window.removeEventListener("pointercancel", onPointerUp);
-          });
 
           let lastWheel = 0;
           const onWheel = (ev) => {
@@ -688,7 +723,13 @@ var DashboardView = class extends obsidian.Component {
             goTo(this.activeIndex + (delta > 0 ? 1 : -1));
           };
           stage.addEventListener("wheel", onWheel, { passive: false });
-          this.cleanups.push(() => stage?.removeEventListener("wheel", onWheel));
+          releaseStage = () => {
+            stage.removeEventListener("pointerdown", onPointerDown);
+            stage.removeEventListener("wheel", onWheel);
+            window.removeEventListener("pointermove", onPointerMove);
+            window.removeEventListener("pointerup", onPointerUp);
+            window.removeEventListener("pointercancel", onPointerUp);
+          };
         }
 
         updateCarousel(0);
@@ -696,24 +737,35 @@ var DashboardView = class extends obsidian.Component {
     };
 
     /* ---------- Panel deslizable de personalización por bóveda ---------- */
-    const drawer = root.createDiv({ cls: "mosaic-editor-drawer" });
+    const drawer = root.createDiv({ cls: "mosaic-editor-drawer", attr: { inert: "" } });
     const openEditor = (vault, index) => {
+      if (savingProfile) return;
+      closeEditor?.();
+      this.editingId = vault.id;
       drawer.empty();
+      drawer.inert = false;
       drawer.addClass("is-open");
-      const current = sanitizeVaultProfile({
-        ...defaultProfileFromSettings(s, index),
-        ...(s.vaultProfiles?.[vault.id] || {}),
-      });
-      const draft = { ...current };
+      const draft = this.effectiveProfile(vault, index);
+      const preview = (profile) => {
+        updateCards.get(vault.id)?.(profile);
+        updateBackdrop(vault, index, profile);
+      };
+      const finish = () => {
+        this.editingId = null;
+        closeEditor = undefined;
+        drawer.inert = true;
+        drawer.removeClass("is-open");
+        const active = filtered[this.activeIndex];
+        updateCards.get(vault.id)?.(this.effectiveProfile(vault, index));
+        updateBackdrop(active, this.activeIndex);
+      };
+      closeEditor = finish;
 
       const head = drawer.createDiv({ cls: "mosaic-drawer-head" });
       head.createEl("h3", { text: `Personalizar · ${vault.name}` });
       const closeDrawerBtn = head.createEl("button", { cls: "mosaic-icon-btn", attr: { type: "button", "aria-label": "Cerrar editor" } });
       obsidian.setIcon(closeDrawerBtn, "x");
-      closeDrawerBtn.addEventListener("click", () => {
-        this.editingId = null;
-        drawer.removeClass("is-open");
-      });
+      closeDrawerBtn.addEventListener("click", finish);
 
       const form = drawer.createDiv({ cls: "mosaic-drawer-form" });
       const addField = (label, build) => {
@@ -723,27 +775,38 @@ var DashboardView = class extends obsidian.Component {
         return group;
       };
 
-      const applyPreview = () => {
-        s.vaultProfiles[vault.id] = sanitizeVaultProfile(draft);
-        renderBody();
-      };
+      const applyPreview = () => preview(this.effectiveProfile(vault, index, draft));
+      applyPreview();
 
       addField("Título de la tarjeta", (g) => {
-        const inp = g.createEl("input", { attr: { type: "text", placeholder: vault.name, maxlength: "80" } });
+        const inp = g.createEl("input", { attr: { type: "text", placeholder: vault.name, maxlength: "80", "aria-label": "Título de la tarjeta" } });
         inp.value = draft.title;
         inp.addEventListener("input", () => { draft.title = cleanText(inp.value, 80); applyPreview(); });
       });
 
       addField("Descripción breve", (g) => {
-        const ta = g.createEl("textarea", { attr: { rows: "2", placeholder: "Ej. Notas de arquitectura, diario y proyectos activos", maxlength: "180" } });
+        const ta = g.createEl("textarea", { attr: { rows: "2", placeholder: "Ej. Notas de arquitectura, diario y proyectos activos", maxlength: "180", "aria-label": "Descripción breve" } });
         ta.value = draft.description;
         ta.addEventListener("input", () => { draft.description = cleanText(ta.value, 180); applyPreview(); });
       });
 
-      addField("Etiqueta corta", (g) => {
-        const inp = g.createEl("input", { attr: { type: "text", placeholder: "Trabajo, Personal, Estudio…", maxlength: "28" } });
-        inp.value = draft.tag;
-        inp.addEventListener("input", () => { draft.tag = cleanText(inp.value, 28); applyPreview(); });
+      addField("Etiquetas cortas", (g) => {
+        const inp = g.createEl("input", {
+          attr: {
+            type: "text", placeholder: "Personal, Skill",
+            maxlength: String(MAX_TAGS * (MAX_TAG_LENGTH + 2)),
+            "aria-label": "Etiquetas cortas", "aria-describedby": "mosaic-tag-hint",
+          },
+        });
+        g.createEl("small", {
+          cls: "mosaic-field-hint", text: "Separa las etiquetas con comas o punto y coma.",
+          attr: { id: "mosaic-tag-hint" },
+        });
+        inp.value = draft.tags.join(", ");
+        inp.addEventListener("input", () => {
+          draft.tags = sanitizeTags(inp.value.split(/[,;]/, 100));
+          applyPreview();
+        });
       });
 
       addField("Tipo de fondo", (g) => {
@@ -797,6 +860,7 @@ var DashboardView = class extends obsidian.Component {
               return;
             }
             const bytes = new Uint8Array(await file.arrayBuffer());
+            if (this.generation !== generation || closeEditor !== finish || draft.bgType !== "image") return;
             draft.bgImage = sanitizeImageRef(`data:${file.type};base64,${obsidian.arrayBufferToBase64(bytes.buffer)}`);
             inp.value = "(imagen local cargada)";
             applyPreview();
@@ -840,21 +904,31 @@ var DashboardView = class extends obsidian.Component {
 
       const actions = drawer.createDiv({ cls: "mosaic-drawer-actions" });
       const resetBtn = actions.createEl("button", { cls: "mosaic-ghost-btn", text: "Restablecer", attr: { type: "button" } });
-      resetBtn.addEventListener("click", async () => {
-        delete s.vaultProfiles[vault.id];
-        await this.plugin.saveData(s);
-        this.editingId = null;
-        drawer.removeClass("is-open");
-        renderBody();
-      });
       const saveBtn = actions.createEl("button", { cls: "mosaic-cta", text: "Guardar tarjeta", attr: { type: "button" } });
-      saveBtn.addEventListener("click", async () => {
-        s.vaultProfiles[vault.id] = sanitizeVaultProfile(draft);
-        await this.plugin.saveData(s);
-        this.editingId = null;
-        drawer.removeClass("is-open");
-        new obsidian.Notice(`Tarjeta «${draft.title || vault.name}» guardada.`);
-      });
+      const saveProfile = async (profile) => {
+        if (savingProfile) return;
+        const profiles = { ...s.vaultProfiles };
+        if (profile) profiles[vault.id] = profile;
+        else delete profiles[vault.id];
+
+        savingProfile = resetBtn.disabled = saveBtn.disabled = true;
+        try {
+          await this.plugin.saveData({ ...s, vaultProfiles: profiles });
+          s.vaultProfiles = profiles;
+          if (this.generation === generation && closeEditor === finish) {
+            finish();
+            if (this.query) renderBody();
+          }
+          if (profile) new obsidian.Notice(`Tarjeta «${profile.title || vault.name}» guardada.`);
+        } catch (error) {
+          new obsidian.Notice("No se pudieron guardar los cambios en la tarjeta.");
+          this.plugin.reportError(error);
+        } finally {
+          savingProfile = resetBtn.disabled = saveBtn.disabled = false;
+        }
+      };
+      resetBtn.addEventListener("click", () => void saveProfile(null));
+      saveBtn.addEventListener("click", () => void saveProfile(sanitizeVaultProfile(draft)));
     };
 
     /* ---------- Pie compacto ---------- */
@@ -868,6 +942,7 @@ var DashboardView = class extends obsidian.Component {
 
     /* ---------- Búsqueda y atajos de teclado ---------- */
     searchInput.addEventListener("input", () => {
+      closeEditor?.();
       this.query = searchInput.value;
       this.activeIndex = 0;
       renderBody();
@@ -877,8 +952,7 @@ var DashboardView = class extends obsidian.Component {
       if (this.editingId) {
         if (ev.key === "Escape") {
           ev.stopPropagation();
-          this.editingId = null;
-          drawer.removeClass("is-open");
+          closeEditor?.();
         }
         return;
       }
@@ -908,7 +982,6 @@ var DashboardView = class extends obsidian.Component {
         searchInput.focus();
       } else if ((ev.key === "e" || ev.key === "E") && filtered[this.activeIndex]) {
         ev.preventDefault();
-        this.editingId = filtered[this.activeIndex].id;
         openEditor(filtered[this.activeIndex], this.activeIndex);
       }
     };

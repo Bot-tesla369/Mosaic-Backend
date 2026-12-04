@@ -3,6 +3,7 @@
 ## Historial (lo más reciente arriba)
 | Fecha | Cambio |
 |---|---|
+| 2026-12-04 | 0.3.3: el editor actualiza la tarjeta y el fondo sin reconstruir el carrusel. Las etiquetas separadas se guardan como lista y se conservan las anteriores. Pasaron 14 pruebas de Node y una prueba en Chromium sin interfaz que comprobó que la portada conserva su posición al escribir, el guardado, el cierre del borrador y la vista de cuadrícula. El README incluye capturas de demostración del carrusel y del editor. |
 | 2026-12-04 | 0.3.2: modal casi a pantalla completa, portada del carrusel ampliada y cabecera uniforme. El desvanecimiento, el desenfoque y el oscurecimiento ambientales quedan detrás de la portada. Las flechas funcionan al abrir y `/` enfoca la búsqueda. Pasaron las 13 pruebas de Node y una prueba en Chromium sin interfaz con los estilos de Obsidian 1.15.1 y BentoVault, en tamaños de escritorio y móvil. |
 | 2026-12-02 | 0.3.1: el selector abre manualmente por defecto, también al actualizar. Se prueba la carga con preferencias anteriores y la apertura opcional por bóveda. |
 | 2026-12-01 | Release 0.3.0: elimina el dashboard; selector interactivo de bóvedas estilo móvil con títulos, descripciones, etiquetas, fondos animados/imagen/color, transiciones `slide`/`fade`/`stack`, gestos táctiles/ratón, drawer inline, capturas y README actualizado |
