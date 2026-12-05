@@ -22,7 +22,7 @@
 | `SharedSettingsStore` | JSON por preferencia y perfil, escrituras atómicas y recarga de otras ventanas en escritorio |
 | `DashboardSettingTab`, `DEFAULT_SETTINGS`, `sanitizeSettings` | Ajustes globales y saneado estricto de `vaultProfiles` |
 
-`showSelectorOnStartup` registra la elección a partir de 0.3.1. Antes, `openOnStartup` podía contener `true` por defecto. Retirar las pestañas `dashboard-view` es independiente de esa preferencia.
+`showSelectorOnStartup` registra la elección a partir de 0.3.1 y se comparte entre bóvedas de escritorio desde 0.4.1. Al inicializarlo se toma el valor de la primera bóveda actualizada. El ajuste antiguo `openOnStartup` podía contener `true` por defecto. Retirar las pestañas `dashboard-view` es independiente de esa preferencia.
 
 Cada perfil de `vaultProfiles` guarda `tags` como lista. Al cargar datos anteriores se conserva el valor de `tag` como una etiqueta. El editor mantiene un borrador y actualiza los nodos de la tarjeta existente hasta guardarlo.
 

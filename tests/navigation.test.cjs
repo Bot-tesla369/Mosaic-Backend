@@ -283,17 +283,21 @@ test('an existing and a newly opened vault see the same migrated and newly edite
     assert.equal(window.plugin.settings.vaultProfiles.a.description, 'Descripción local');
   }
   assert.equal(first.plugin.settings.showSelectorOnStartup, true);
-  assert.equal(second.plugin.settings.showSelectorOnStartup, false);
+  assert.equal(second.plugin.settings.showSelectorOnStartup, true);
 
   await second.plugin.saveProfile('b', { ...second.plugin.settings.vaultProfiles.b, title: 'Editado en Trabajo' });
+  second.plugin.settings.showSelectorOnStartup = false;
+  await second.plugin.saveSettings('showSelectorOnStartup');
   first.plugin.settings.viewMode = 'grid';
   await first.plugin.saveSettings('viewMode');
   assert.equal(first.plugin.settings.vaultProfiles.b.title, 'Editado en Trabajo');
+  assert.equal(first.plugin.settings.showSelectorOnStartup, false);
   await second.plugin.saveProfile('a', { ...second.plugin.settings.vaultProfiles.a, tags: ['Skill'] });
-  const reopened = await sharedWindow(directory, {});
+  const reopened = await sharedWindow(directory, { showSelectorOnStartup: true });
   assert.equal(reopened.plugin.settings.vaultProfiles.a.tags[0], 'Skill');
   assert.equal(reopened.plugin.settings.vaultProfiles.b.title, 'Editado en Trabajo');
   assert.equal(reopened.plugin.settings.viewMode, 'grid');
+  assert.equal(reopened.plugin.settings.showSelectorOnStartup, false);
 });
 
 test('reset is shared and an old local profile cannot undo it on reopening', async t => {

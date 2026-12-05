@@ -142,9 +142,7 @@ function sanitizeSettings(data) {
 }
 
 /* ---------- Ajustes de Obsidian ---------- */
-const SHARED_PREFERENCES = Object.keys(DEFAULT_SETTINGS).filter(
-  key => key !== "vaultProfiles" && key !== "showSelectorOnStartup"
-);
+const SHARED_PREFERENCES = Object.keys(DEFAULT_SETTINGS).filter(key => key !== "vaultProfiles");
 const SHARED_PROFILE_KEY = /^vault-[a-zA-Z0-9_-]{1,64}$/;
 const IMAGE_MIME_TYPES = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif",
@@ -234,7 +232,9 @@ var DashboardSettingTab = class extends obsidian.PluginSettingTab {
     new obsidian.Setting(containerEl).setName("Mosaic-Backend · Selector de bóvedas").setHeading();
     new obsidian.Setting(containerEl)
       .setName("Abrir al iniciar")
-      .setDesc("Muestra el selector automáticamente al abrir esta bóveda. Desactivado por defecto.")
+      .setDesc(obsidian.Platform.isDesktopApp
+        ? "Muestra el selector al abrir cualquier bóveda con Mosaic activo. Desactivado por defecto."
+        : "Muestra el selector al abrir esta bóveda. Desactivado por defecto.")
       .addToggle((t) => t.setValue(s.showSelectorOnStartup).onChange(async (v) => { s.showSelectorOnStartup = v; await save("showSelectorOnStartup"); }));
 
     new obsidian.Setting(containerEl)
@@ -1196,6 +1196,7 @@ var DashboardPlugin = class extends obsidian.Plugin {
     this.app.workspace.onLayoutReady(() => {
       if (this.disposed) return;
       for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_DASHBOARD)) leaf.detach();
+      this.syncSharedSafely();
       if (this.settings.showSelectorOnStartup) this.activateView();
     });
   }
@@ -1268,9 +1269,7 @@ var DashboardPlugin = class extends obsidian.Plugin {
         .filter(([key, { value }]) => SHARED_PROFILE_KEY.test(key) && value && typeof value === "object")
         .map(([key, { value }]) => [key.slice(6), value])
     );
-    Object.assign(this.settings, sanitizeSettings({
-      ...preferences, vaultProfiles, showSelectorOnStartup: this.settings.showSelectorOnStartup,
-    }));
+    Object.assign(this.settings, sanitizeSettings({ ...preferences, vaultProfiles }));
     return true;
   }
   syncSharedSafely() {
@@ -1306,9 +1305,6 @@ var DashboardPlugin = class extends obsidian.Plugin {
     if (this.sharedUnavailable) throw new Error("Los ajustes compartidos de Mosaic no están disponibles.");
     if (!this.sharedStore) {
       await this.saveData(this.settings);
-    } else if (key === "showSelectorOnStartup") {
-      this.localSettings.showSelectorOnStartup = this.settings.showSelectorOnStartup;
-      await this.saveData(this.localSettings);
     } else {
       try {
         const value = key === "bgImage" ? await this.portableImage(this.settings[key]) : this.settings[key];

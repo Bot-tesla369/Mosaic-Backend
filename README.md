@@ -16,7 +16,7 @@ En **Personalizar**, escribe `Personal, Skill` en **Etiquetas cortas**. Puedes s
 
 Desde la versión 0.3.1, Obsidian abre la bóveda con su espacio de trabajo habitual. Para mostrar Mosaic, pulsa su icono en la cinta lateral o abre la paleta de comandos (`Ctrl+P` o `Cmd+P`) y busca **Mosaic-Backend: Abrir selector de bóvedas** o **Mosaic-Backend: Cambiar de bóveda**.
 
-Si prefieres ver el selector al entrar, activa **Abrir al iniciar** en los ajustes de Mosaic-Backend de esa bóveda. El ajuste queda desactivado al actualizar desde versiones anteriores.
+Si prefieres ver el selector al entrar, activa **Abrir al iniciar** en los ajustes de Mosaic-Backend. En escritorio, el cambio se aplica a todas las bóvedas con Mosaic activo. Está desactivado por defecto.
 
 ## Qué incluye
 
@@ -43,11 +43,11 @@ Instala y habilita Mosaic en cada bóveda donde quieras usar el selector.
 
 ## Portadas y ajustes compartidos
 
-Desde Mosaic 0.4.0, las bóvedas abiertas con la misma instalación de Obsidian en el equipo comparten las tarjetas, portadas y preferencias del selector. Puedes personalizar una tarjeta desde cualquier bóveda. Al pulsar **Guardar tarjeta**, el cambio queda disponible también en las ventanas ya abiertas. **Abrir al iniciar** se sigue configurando por bóveda.
+Las bóvedas abiertas con la misma instalación de Obsidian comparten tarjetas, portadas y todas las preferencias del selector, incluido **Abrir al iniciar** desde Mosaic 0.4.1. Puedes personalizar una tarjeta desde cualquier bóveda. Al pulsar **Guardar tarjeta**, el cambio queda disponible también en las ventanas ya abiertas.
 
 Las imágenes que eliges del equipo o de los adjuntos de la bóveda actual se copian al guardar para que se vean desde las demás bóvedas. Se admiten PNG, JPEG, WebP y GIF de hasta 3 MiB. Las imágenes HTTPS usan su URL original. Las portadas y los ajustes se comparten localmente en el equipo. En móvil, la configuración se guarda en la bóveda.
 
-Actualiza Mosaic en cada bóveda que uses. Al abrir por primera vez cada bóveda actualizada, Mosaic incorpora sus perfiles anteriores que aún falten en el almacén compartido. Si ya hay un perfil compartido, se conserva. Los ajustes anteriores siguen en el `data.json` de cada bóveda.
+Actualiza Mosaic en cada bóveda que uses. Al abrir una bóveda actualizada, Mosaic incorpora los perfiles anteriores que aún falten en el almacén compartido. Si **Abrir al iniciar** todavía carece de un valor global, se adopta el valor de la primera bóveda actualizada que lo inicialice. Los valores compartidos ya guardados prevalecen y los ajustes anteriores siguen en el `data.json` de cada bóveda.
 
 ## Instalación manual
 
